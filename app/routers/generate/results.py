@@ -67,7 +67,7 @@ def generate_results(payload: ResultsGenerateRequest) -> ResultsGenerateResult:
 
     # No caben todos los partidos: el contenido se recorta con "...y X partidos
     # mas" (cabe en 280, con el cierre) y `thread` trae todos, uno a uno.
-    budget = char_count.TWEET_CHAR_LIMIT - len(closing) - 2
+    budget = char_count.TWEET_CHAR_LIMIT - char_count.count_chars(closing) - 2
     trimmed = f"{format_results_tweet(results, leagues, max_chars=budget)}\n\n{closing}"
     return ResultsGenerateResult(
         **_result(trimmed).model_dump(exclude={"card"}),

@@ -36,26 +36,56 @@ PUBLIC_PATHS = {
 }
 PUBLIC_PREFIXES = ("/static/",)
 
-# Limite de intentos fallidos por IP: tras MAX_FAILED_LOGINS fallos dentro de
-# la ventana, esa IP queda bloqueada hasta que la ventana se agote. En memoria
-# (se reinicia con el server), suficiente para una app de un solo usuario.
+# Limite de intentos fallidos: tras MAX_FAILED_LOGINS fallos dentro de la
+# ventana, esa IP queda bloqueada hasta que la ventana se agote. Ademas hay un
+# tope GLOBAL (todas las IPs juntas): la IP se puede falsificar en algunos
+# despliegues, y para una app de un solo usuario un tope global es lo que de
+# verdad frena la fuerza bruta. En memoria (se reinicia con el server).
 MAX_FAILED_LOGINS = 5
+MAX_FAILED_LOGINS_GLOBAL = 20
 FAILED_LOGIN_WINDOW_SECONDS = 15 * 60
+# Tope de IPs distintas recordadas, para que un atacante rotando IPs no haga
+# crecer el dict sin limite.
+MAX_TRACKED_IPS = 1000
+_GLOBAL_KEY = "*"
 _failed_logins: dict[str, list[float]] = {}
 _failed_logins_lock = threading.Lock()
 
 
 def _client_ip(request: Request) -> str:
+    # Con uvicorn --proxy-headers --forwarded-allow-ips='*' (render.yaml),
+    # request.client.host es la entrada MAS A LA IZQUIERDA de X-Forwarded-For,
+    # que la pone el cliente y se puede falsificar. La entrada de la derecha es
+    # la que agrega el proxy de la plataforma (la IP real que le llego).
+    forwarded = request.headers.get("x-forwarded-for")
+    if forwarded:
+        last = forwarded.split(",")[-1].strip()
+        if last:
+            return last
     return request.client.host if request.client else "unknown"
 
 
-def _recent_failures(ip: str, now: float) -> list[float]:
-    recent = [t for t in _failed_logins.get(ip, []) if now - t < FAILED_LOGIN_WINDOW_SECONDS]
+def _recent_failures(key: str, now: float) -> list[float]:
+    recent = [t for t in _failed_logins.get(key, []) if now - t < FAILED_LOGIN_WINDOW_SECONDS]
     if recent:
-        _failed_logins[ip] = recent
+        _failed_logins[key] = recent
     else:
-        _failed_logins.pop(ip, None)
+        _failed_logins.pop(key, None)
     return recent
+
+
+def _record_failure(ip: str, now: float) -> None:
+    if ip not in _failed_logins and len(_failed_logins) >= MAX_TRACKED_IPS:
+        for key in list(_failed_logins):
+            _recent_failures(key, now)
+        if len(_failed_logins) >= MAX_TRACKED_IPS:
+            # Sigue lleno de IPs con fallos recientes: no se recuerda una mas,
+            # el tope global sigue frenando.
+            ip = None
+    if ip is not None:
+        _failed_logins.setdefault(ip, []).append(now)
+    _failed_logins.setdefault(_GLOBAL_KEY, []).append(now)
+
 
 if settings.session_secret:
     _secret = settings.session_secret.encode()
@@ -128,17 +158,18 @@ def login(payload: LoginRequest, request: Request, response: Response) -> None:
     ip = _client_ip(request)
     now = time.time()
     with _failed_logins_lock:
-        recent = _recent_failures(ip, now)
-        if len(recent) >= MAX_FAILED_LOGINS:
-            retry_after = int(FAILED_LOGIN_WINDOW_SECONDS - (now - recent[0])) + 1
-            raise HTTPException(
-                status_code=429,
-                detail="Demasiados intentos fallidos. Espera unos minutos y vuelve a probar.",
-                headers={"Retry-After": str(retry_after)},
-            )
+        for key, limit in ((ip, MAX_FAILED_LOGINS), (_GLOBAL_KEY, MAX_FAILED_LOGINS_GLOBAL)):
+            recent = _recent_failures(key, now)
+            if len(recent) >= limit:
+                retry_after = int(FAILED_LOGIN_WINDOW_SECONDS - (now - recent[0])) + 1
+                raise HTTPException(
+                    status_code=429,
+                    detail="Demasiados intentos fallidos. Espera unos minutos y vuelve a probar.",
+                    headers={"Retry-After": str(retry_after)},
+                )
     if not hmac.compare_digest(payload.password.encode(), settings.app_password.encode()):
         with _failed_logins_lock:
-            _failed_logins.setdefault(ip, []).append(now)
+            _record_failure(ip, now)
         raise HTTPException(status_code=401, detail="Contraseña incorrecta.")
     with _failed_logins_lock:
         _failed_logins.pop(ip, None)

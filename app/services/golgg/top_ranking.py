@@ -2,7 +2,14 @@
 from dataclasses import dataclass
 from typing import Callable
 
-from app.services.golgg.models import GolGGError, PlayerStat, TeamStat, TopRankingCandidate, TopRankingEntry
+from app.services.golgg.models import (
+    GolGGError,
+    PlayerStat,
+    TeamStat,
+    TopRankingCandidate,
+    TopRankingEntry,
+    with_enough_games,
+)
 from app.services.golgg.stats import _seconds_to_duration
 
 
@@ -65,7 +72,7 @@ def compute_top_ranking_candidate(
     if spec is None:
         raise GolGGError(f"Categoría de top no reconocida: {category}.")
 
-    pool = player_stats if spec.level == "player" else team_stats
+    pool = with_enough_games(player_stats if spec.level == "player" else team_stats)
     if not pool:
         raise GolGGError(f"No hay datos de gol.gg para calcular el top de {spec.label}.")
 

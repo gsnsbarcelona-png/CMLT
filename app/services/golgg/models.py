@@ -1,4 +1,5 @@
 """Excepciones y dataclasses compartidas del paquete gol.gg."""
+import math
 from dataclasses import dataclass
 
 
@@ -115,3 +116,23 @@ class TopRankingCandidate:
     unit_label: str
     league_average_display: str | None
     emoji: str
+
+
+# Para "el mejor de la liga" / tops: un suplente con 1 partido y KDA 21 no
+# puede ganarle al titular con 30 partidos. Se exige un minimo de partidos
+# relativo a la liga (30% del que mas jugo, al menos 3), sin pasar nunca del
+# maximo jugado (asi a principio de split, con 2 partidos, nadie queda fuera).
+MIN_GAMES_ABSOLUTE = 3
+MIN_GAMES_FRACTION = 0.3
+
+
+def min_games_required(pool: list) -> int:
+    if not pool:
+        return 0
+    most = max(e.games for e in pool)
+    return min(most, max(MIN_GAMES_ABSOLUTE, math.ceil(most * MIN_GAMES_FRACTION)))
+
+
+def with_enough_games(pool: list) -> list:
+    threshold = min_games_required(pool)
+    return [e for e in pool if e.games >= threshold]

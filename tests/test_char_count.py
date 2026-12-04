@@ -18,8 +18,35 @@ def test_multiple_urls():
     assert count_chars(text) == len(without_urls) + 23 * 2
 
 
-def test_emoji_counts_as_single_code_point():
-    assert count_chars("hola 😀") == len("hola ") + 1
+def test_emoji_counts_as_two():
+    assert count_chars("hola 😀") == len("hola ") + 2
+    assert count_chars("✅ 🔥 🆚") == 2 + 1 + 2 + 1 + 2
+
+
+def test_emoji_sequences_count_as_two():
+    assert count_chars("👍🏽") == 2  # tono de piel
+    assert count_chars("👨‍👩‍👧") == 2  # ZWJ
+    assert count_chars("🇪🇸") == 2  # bandera
+    assert count_chars("1️⃣") == 2  # keycap
+    assert count_chars("❤️") == 2  # VS16
+
+
+def test_spanish_letters_and_punctuation_count_as_one():
+    assert count_chars("¿Quién ganó? ¡Año increíble! — “sí”") == len("¿Quién ganó? ¡Año increíble! — “sí”")
+
+
+def test_ellipsis_and_cjk_count_as_two():
+    assert count_chars("…") == 2
+    assert count_chars("日本") == 4
+
+
+def test_truncate_respects_weighted_budget():
+    from app.services.char_count import truncate
+
+    text = "🔥" * 50
+    cut = truncate(text, 21)
+    assert count_chars(cut) <= 21
+    assert cut.endswith("…")
 
 
 def test_exact_boundary():

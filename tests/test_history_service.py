@@ -174,3 +174,9 @@ def test_closing_tags_no_team_handles(monkeypatch):
 
     tags = closing_tags()
     assert tags == "@LESESPORTS #OnThisDay #LT"
+
+
+def test_find_for_today_on_leap_day_does_not_crash():
+    anniversary, is_exact, days_away = find_for_today(date(2028, 2, 29))
+    assert anniversary is not None
+    assert days_away >= 0

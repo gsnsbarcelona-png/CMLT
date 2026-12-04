@@ -1,7 +1,8 @@
 import json
 import random
 from dataclasses import dataclass
-from datetime import date
+from datetime import date, datetime
+from zoneinfo import ZoneInfo
 from pathlib import Path
 
 from app.config import settings
@@ -9,6 +10,14 @@ from app.services.phrasing import vary_question
 from app.services import char_count
 
 DATA_PATH = Path(__file__).resolve().parent.parent / "data" / "les_anniversaries.json"
+
+
+MADRID_TZ = ZoneInfo("Europe/Madrid")
+
+
+def _today_madrid() -> date:
+    # El server puede estar en UTC (Render): "hoy" es el dia de la liga, en Madrid.
+    return datetime.now(MADRID_TZ).date()
 
 
 class HistoryDataError(Exception):
@@ -51,8 +60,8 @@ def load_anniversaries() -> list[Anniversary]:
 
 
 def _day_of_year(month: int, day: int) -> int:
-    # Año de referencia no bisiesto -- ninguna entrada usa 29/02, asi que es seguro.
-    return date(2001, month, day).timetuple().tm_yday
+    # Año de referencia bisiesto, para que el 29/02 (como "hoy") no reviente.
+    return date(2000, month, day).timetuple().tm_yday
 
 
 def find_for_date(month: int, day: int) -> Anniversary | None:
@@ -73,7 +82,7 @@ def find_nearest(month: int, day: int) -> tuple[Anniversary, int] | None:
 
     def distance(a: Anniversary) -> int:
         diff = abs(_day_of_year(a.month, a.day) - target)
-        return min(diff, 365 - diff)
+        return min(diff, 366 - diff)
 
     best = min(anniversaries, key=distance)
     return best, distance(best)
@@ -83,7 +92,7 @@ def find_for_today(today: date | None = None) -> tuple[Anniversary, bool, int]:
     """(efemeride, es_de_hoy_exacto, dias_de_distancia). Si no hay ninguna
     efemeride cargada, levanta HistoryDataError."""
     if today is None:
-        today = date.today()
+        today = _today_madrid()
 
     exact = find_for_date(today.month, today.day)
     if exact is not None:
@@ -99,18 +108,7 @@ def find_for_today(today: date | None = None) -> tuple[Anniversary, bool, int]:
 
 
 def _truncate(text: str, budget: int) -> str:
-    """Recorta text a como mucho budget caracteres (sin URLs de por medio,
-    asi que contar es simplemente len()), cortando en el ultimo espacio
-    razonable para no partir una palabra a la mitad."""
-    if budget <= 0:
-        return ""
-    if len(text) <= budget:
-        return text
-    cut = text[: max(budget - 1, 0)]
-    last_space = cut.rfind(" ")
-    if last_space > budget * 0.6:  # no cortar si perderíamos demasiado texto
-        cut = cut[:last_space]
-    return cut.rstrip(" .,;:-") + "…"
+    return char_count.truncate(text, budget)
 
 
 def _years(count: int) -> str:
@@ -119,7 +117,7 @@ def _years(count: int) -> str:
 
 def format_anniversary_plain(anniversary: Anniversary, is_exact: bool, today: date | None = None) -> str:
     if today is None:
-        today = date.today()
+        today = _today_madrid()
     years_ago = today.year - anniversary.year
 
     # Gancho: el hecho y los años transcurridos en la primera linea.
@@ -162,7 +160,7 @@ def format_anniversary_plain(anniversary: Anniversary, is_exact: bool, today: da
 
 def format_anniversary_quick_fact_plain(anniversary: Anniversary, is_exact: bool, today: date | None = None) -> str:
     if today is None:
-        today = date.today()
+        today = _today_madrid()
     years_ago = today.year - anniversary.year
 
     if is_exact:

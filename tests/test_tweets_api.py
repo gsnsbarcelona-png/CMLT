@@ -1,3 +1,5 @@
+import pytest
+
 from app.services.x_service import XPublishError
 
 
@@ -119,3 +121,34 @@ def test_publish_passes_image_url_to_publish_tweet(client, mocker):
     client.post(f"/api/tweets/{tweet['id']}/publish")
 
     publish_mock.assert_called_once_with("con imagen", "/data/images/aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa.png")
+
+
+def test_publish_twice_only_calls_x_once(client, mocker):
+    # Simula un doble clic: mientras la primera peticion esta hablando con X,
+    # llega la segunda. Solo una tiene que llegar a X.
+    tweet = client.post("/api/tweets", json={"content": "hola"}).json()
+    second = {}
+
+    def fake_publish(content, image_url):
+        second["res"] = client.post(f"/api/tweets/{tweet['id']}/publish")
+        return "111"
+
+    publish_mock = mocker.patch("app.routers.tweets.publish_tweet", side_effect=fake_publish)
+
+    first = client.post(f"/api/tweets/{tweet['id']}/publish")
+
+    assert publish_mock.call_count == 1
+    assert second["res"].status_code == 409
+    assert first.json()["status"] == "published"
+    assert first.json()["tweet_id"] == "111"
+
+
+def test_publish_unexpected_error_marks_failed(client, mocker):
+    mocker.patch("app.routers.tweets.publish_tweet", side_effect=RuntimeError("boom"))
+    tweet = client.post("/api/tweets", json={"content": "hola"}).json()
+
+    with pytest.raises(RuntimeError):
+        client.post(f"/api/tweets/{tweet['id']}/publish")
+
+    stored = client.get("/api/tweets").json()
+    assert [t["status"] for t in stored if t["id"] == tweet["id"]] == ["failed"]

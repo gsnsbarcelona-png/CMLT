@@ -993,3 +993,36 @@ def test_format_top_ranking_plain_top3_lists_all_entries():
     assert "1. Escik" in content
     assert "2. Andariel" in content
     assert "3. Hydra" in content
+
+
+def test_best_player_requires_enough_games():
+    from app.services.golgg.candidates import compute_candidates
+    from app.services.golgg.models import PlayerStat
+
+    starter = PlayerStat(name="Titular", games=30, win_rate=60, kda=5.1, csm=8, avg_kills=3, penta_kills=0, solo_kills=2)
+    sub = PlayerStat(name="Suplente", games=1, win_rate=100, kda=21, csm=9, avg_kills=8, penta_kills=0, solo_kills=1)
+    candidates = compute_candidates([], [starter, sub], {"players"})
+    kda = next(c for c in candidates if c.kind == "player_kda")
+    assert kda.subject == "Titular"
+
+
+def test_min_games_never_excludes_everyone_early_in_split():
+    from app.services.golgg.models import PlayerStat, with_enough_games
+
+    pool = [
+        PlayerStat(name=n, games=2, win_rate=50, kda=3, csm=8, avg_kills=3, penta_kills=0, solo_kills=0)
+        for n in ("A", "B")
+    ]
+    assert len(with_enough_games(pool)) == 2
+
+
+def test_top_ranking_excludes_low_sample_players():
+    from app.services.golgg.models import PlayerStat
+    from app.services.golgg.top_ranking import compute_top_ranking_candidate
+
+    players = [
+        PlayerStat(name=f"P{i}", games=20, win_rate=50, kda=3 + i, csm=8, avg_kills=3, penta_kills=0, solo_kills=0)
+        for i in range(3)
+    ] + [PlayerStat(name="Suplente", games=1, win_rate=100, kda=30, csm=8, avg_kills=3, penta_kills=0, solo_kills=0)]
+    top = compute_top_ranking_candidate("player_kda", [], players)
+    assert "Suplente" not in [e.name for e in top.entries]

@@ -110,3 +110,38 @@ def test_version_endpoint_survives_github_failure(client, mocker, monkeypatch):
     mocker.patch("httpx.get", side_effect=httpx.ConnectError("boom"))
     body = client.get("/api/version").json()
     assert body["latest"] is None and body["up_to_date"] is None
+
+
+def test_login_lockout_not_bypassed_by_spoofed_forwarded_for(client, monkeypatch):
+    # Con --forwarded-allow-ips='*' la IP de la izquierda la elige el cliente;
+    # rotarla no tiene que resetear el contador (cuenta la de la derecha).
+    monkeypatch.setattr(settings, "app_password", "secreta")
+    auth._failed_logins.clear()
+    for i in range(auth.MAX_FAILED_LOGINS):
+        res = client.post(
+            "/api/auth/login", json={"password": "mal"}, headers={"X-Forwarded-For": f"10.0.0.{i}, 1.2.3.4"}
+        )
+        assert res.status_code == 401
+    res = client.post("/api/auth/login", json={"password": "mal"}, headers={"X-Forwarded-For": "10.9.9.9, 1.2.3.4"})
+    assert res.status_code == 429
+    auth._failed_logins.clear()
+
+
+def test_login_global_lockout_across_ips(client, monkeypatch):
+    monkeypatch.setattr(settings, "app_password", "secreta")
+    auth._failed_logins.clear()
+    for i in range(auth.MAX_FAILED_LOGINS_GLOBAL):
+        res = client.post("/api/auth/login", json={"password": "mal"}, headers={"X-Forwarded-For": f"10.0.{i}.1"})
+        assert res.status_code == 401
+    res = client.post("/api/auth/login", json={"password": "secreta"}, headers={"X-Forwarded-For": "10.1.1.1"})
+    assert res.status_code == 429
+    auth._failed_logins.clear()
+
+
+def test_failed_login_tracking_is_bounded(monkeypatch):
+    auth._failed_logins.clear()
+    monkeypatch.setattr(auth, "MAX_TRACKED_IPS", 3)
+    for i in range(10):
+        auth._record_failure(f"10.0.0.{i}", 1000.0)
+    assert len([k for k in auth._failed_logins if k != auth._GLOBAL_KEY]) <= 3
+    auth._failed_logins.clear()

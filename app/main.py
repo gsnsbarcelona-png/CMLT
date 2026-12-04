@@ -37,6 +37,8 @@ async def lifespan(app: FastAPI):
     # cualquiera podria usar la API, asi que mejor no arrancar.
     if os.environ.get("RENDER") and not settings.app_password:
         raise RuntimeError("APP_PASSWORD no está configurada: la app es pública en Render y quedaría abierta.")
+    if settings.app_password and len(settings.app_password) < 12:
+        logger.warning("APP_PASSWORD tiene menos de 12 caracteres: usa una más larga y aleatoria si la app es pública")
     init_db()
     IMAGES_DIR.mkdir(parents=True, exist_ok=True)
     if settings.prewarm_cache:

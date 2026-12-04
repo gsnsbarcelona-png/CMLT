@@ -62,6 +62,7 @@ def _clear_ranked_cache():
 
     ranked_service._http_cache.clear()
     ranked_service._negative_cache.clear()
+    ranked_service._rate_limited_until = 0.0
     yield
 
 

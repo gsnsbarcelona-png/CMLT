@@ -2,10 +2,61 @@ const TWEET_CHAR_LIMIT = 280;
 const URL_PLACEHOLDER_LEN = 23;
 const URL_PATTERN = /https?:\/\/\S+/g;
 
+// Mismo conteo que app/services/char_count.py (reglas de X, twitter-text v3):
+// emojis y secuencias de emoji cuentan 2; latin/puntuacion habitual 1; el
+// resto (CJK, simbolos, "…") 2; cada URL 23.
+const WEIGHT_ONE_RANGES = [[0x0000, 0x10ff], [0x2000, 0x200d], [0x2010, 0x201f], [0x2032, 0x2037]];
+
+function isEmojiStart(cp) {
+  return (
+    (cp >= 0x1f000 && cp <= 0x1faff) ||
+    (cp >= 0x2600 && cp <= 0x27bf) ||
+    (cp >= 0x2b00 && cp <= 0x2bff) ||
+    (cp >= 0x2300 && cp <= 0x23ff) ||
+    cp === 0x3030 || cp === 0x303d || cp === 0x3297 || cp === 0x3299
+  );
+}
+
+function isEmojiModifier(cp) {
+  return cp === 0xfe0f || (cp >= 0x1f3fb && cp <= 0x1f3ff) || (cp >= 0xe0020 && cp <= 0xe007f) || cp === 0x20e3;
+}
+
+function weightedLength(text) {
+  const cps = Array.from(text.normalize("NFC"), (c) => c.codePointAt(0));
+  let total = 0;
+  let i = 0;
+  while (i < cps.length) {
+    const cp = cps[i];
+    if ("0123456789#*".includes(String.fromCodePoint(cp))) {
+      let j = i + 1;
+      if (cps[j] === 0xfe0f) j += 1;
+      if (cps[j] === 0x20e3) {
+        total += 2;
+        i = j + 1;
+        continue;
+      }
+    }
+    if (isEmojiStart(cp)) {
+      i += 1;
+      if (cp >= 0x1f1e6 && cp <= 0x1f1ff && cps[i] >= 0x1f1e6 && cps[i] <= 0x1f1ff) i += 1;
+      while (i < cps.length) {
+        if (isEmojiModifier(cps[i])) i += 1;
+        else if (cps[i] === 0x200d && i + 1 < cps.length) i += 2;
+        else break;
+      }
+      total += 2;
+      continue;
+    }
+    total += WEIGHT_ONE_RANGES.some(([a, b]) => cp >= a && cp <= b) ? 1 : 2;
+    i += 1;
+  }
+  return total;
+}
+
 function countChars(text) {
   const urls = text.match(URL_PATTERN) || [];
   const withoutUrls = text.replace(URL_PATTERN, "");
-  return Array.from(withoutUrls).length + urls.length * URL_PLACEHOLDER_LEN;
+  return weightedLength(withoutUrls) + urls.length * URL_PLACEHOLDER_LEN;
 }
 
 // Aviso de "servidor despertando": en el plan gratuito de Render el servicio

@@ -186,13 +186,15 @@ def _resp(status, text=""):
 
 
 @pytest.mark.parametrize("status", [429, 403])
-def test_rate_limit_raises_ranked_error_and_is_unresolved(mocker, status, caplog):
+def test_rate_limit_raises_ranked_error_and_aborts_batch(mocker, status, caplog):
     get = mocker.patch("app.services.ranked_service.httpx.get", return_value=_resp(status))
     with pytest.raises(ranked_service.RankedError, match="limitando"):
         ranked_service._cached_get("https://lolpros.gg/player/a")
-    ranks, unresolved = ranked_service.fetch_all_player_ranks(["a"])
-    assert ranks == [] and unresolved == ["a"]
-    assert get.call_count == 2  # una por llamada, sin reintentos internos
+    # La tanda entera se corta (no se devuelve un ranking incompleto) y,
+    # durante el backoff, no se vuelve a golpear a lolpros.gg.
+    with pytest.raises(ranked_service.RankedError, match="limitando"):
+        ranked_service.fetch_all_player_ranks(["a", "b"])
+    assert get.call_count == 1
     assert str(status) in caplog.text
 
 
