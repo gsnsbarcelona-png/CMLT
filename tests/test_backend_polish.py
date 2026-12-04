@@ -129,7 +129,6 @@ def test_deterministic_name_matches_local_regex():
 
 
 def test_team_vs_logo_reuses_file_and_skips_download(client, mocker, tmp_path, monkeypatch):
-    monkeypatch.setattr("app.routers.generate.stats.IMAGES_DIR", tmp_path)
     mocker.patch(
         "app.routers.generate.stats.get_les_team_logo_url",
         side_effect=lambda t: f"http://static.lolesports.com/{t}.png",
@@ -143,11 +142,12 @@ def test_team_vs_logo_reuses_file_and_skips_download(client, mocker, tmp_path, m
     r2 = client.get("/api/generate/team-vs-logo", params=params).json()["image_url"]
     assert r1 == r2 and LOCAL_IMAGE_RE.fullmatch(r1)
     assert get.call_count == 2  # solo la primera vez (2 escudos)
-    assert len(list(tmp_path.glob("*.png"))) == 1
+    from app.services import image_store
+
+    assert image_store.count() == 1
 
 
 def test_branded_image_deterministic_and_bytes_cached(client, mocker, tmp_path, monkeypatch):
-    monkeypatch.setattr("app.routers.generate.stats.IMAGES_DIR", tmp_path)
     mocker.patch("app.routers.generate.stats.get_les_team_logo_url", return_value="http://static.lolesports.com/a.png")
     get = mocker.patch(
         "app.services.image_service.httpx.get",

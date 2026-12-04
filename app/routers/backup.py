@@ -1,9 +1,9 @@
 """Copia de seguridad en JSON de borradores e historial.
 
-Pensado para el plan gratuito de Render (disco efimero): se descarga el JSON
-antes de un cambio importante y se restaura despues. Las imagenes subidas no
-van en la copia (son archivos del disco); si una image_url propia ya no existe
-tras restaurar, el tweet queda igual pero sin imagen valida. Una copia antigua
+Respaldo extra a la base de datos: se descarga el JSON antes de un cambio
+importante y se restaura despues. Las imagenes no van en la copia; si una
+image_url propia ya no existe tras restaurar, el tweet queda igual pero sin
+imagen valida. Una copia antigua
 con la clave "templates" (de cuando existian las plantillas) se acepta e ignora."""
 
 from datetime import datetime, timezone

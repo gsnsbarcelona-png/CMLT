@@ -8,10 +8,6 @@ import tweepy
 from app.config import settings
 from app.services.image_urls import is_allowed_image_url
 
-# Raiz del proyecto -- para resolver una image_url propia ("/data/images/x.png")
-# al archivo real en disco sin pegarle a nuestro propio server por HTTP.
-_PROJECT_ROOT = Path(__file__).resolve().parent.parent.parent
-
 
 class XPublishError(Exception):
     pass
@@ -41,8 +37,8 @@ def get_x_api_v1() -> tweepy.API:
 
 def _load_image_bytes(image_url: str) -> tuple[bytes, str]:
     """Devuelve (bytes, filename) para subir a X. Una image_url propia
-    ("/data/images/x.png", armada por POST /api/images) se lee directo del
-    disco; una externa (ej. escudo de static.lolesports.com) se descarga."""
+    ("/data/images/x.png", armada por POST /api/images) se lee del almacen
+    de imagenes (base de datos); una externa (ej. escudo de static.lolesports.com) se descarga."""
     if not is_allowed_image_url(image_url):
         raise XPublishError("La imagen adjunta no es válida.")
 
@@ -54,11 +50,13 @@ def _load_image_bytes(image_url: str) -> tuple[bytes, str]:
             raise XPublishError("No se pudo descargar la imagen para adjuntarla al tweet.") from exc
         return response.content, Path(urlparse(image_url).path).name or "image.png"
 
-    local_path = _PROJECT_ROOT / image_url.lstrip("/")
-    try:
-        return local_path.read_bytes(), local_path.name
-    except OSError as exc:
-        raise XPublishError("No se encontró la imagen adjunta en el servidor.") from exc
+    from app.services import image_store
+
+    name = image_url.removeprefix(image_store.URL_PREFIX)
+    stored = image_store.load(name)
+    if stored is None:
+        raise XPublishError("No se encontró la imagen adjunta en el servidor.")
+    return stored[0], name
 
 
 def publish_tweet(text: str, image_url: str | None = None) -> str:

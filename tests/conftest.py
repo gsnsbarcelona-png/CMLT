@@ -86,6 +86,20 @@ def _clear_lolesports_teams_cache():
     yield
 
 
+@pytest.fixture(autouse=True)
+def _isolated_image_store(tmp_path, monkeypatch):
+    """Las imagenes se guardan en la base (image_store usa app.db.engine):
+    cada test con una base temporal propia, nunca la data/tweets.db real."""
+    from app import db
+    from app.services import image_store
+
+    engine = create_engine(f"sqlite:///{tmp_path / 'images.db'}", connect_args={"check_same_thread": False})
+    SQLModel.metadata.create_all(engine)
+    monkeypatch.setattr(db, "engine", engine)
+    monkeypatch.setattr(image_store, "LEGACY_DIR", tmp_path / "legacy-images")
+    yield
+
+
 @pytest.fixture()
 def client(tmp_path, monkeypatch):
     db_path = tmp_path / "test.db"
@@ -100,5 +114,6 @@ def client(tmp_path, monkeypatch):
     # /api/health abre su propia sesion con el engine global: en CI no existe
     # la carpeta data/, asi que se apunta al engine temporal del test.
     monkeypatch.setattr("app.main.engine", engine)
+    monkeypatch.setattr("app.db.engine", engine)
     yield TestClient(app)
     app.dependency_overrides.clear()

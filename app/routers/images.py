@@ -1,12 +1,9 @@
 import uuid
-from pathlib import Path
 
 from fastapi import APIRouter, HTTPException, UploadFile
 from pydantic import BaseModel, Field
 
-from app.services import card_service
-
-IMAGES_DIR = Path(__file__).resolve().parent.parent.parent / "data" / "images"
+from app.services import card_service, image_store
 
 MAX_IMAGE_BYTES = 5 * 1024 * 1024  # 5 MB, suficiente para un tweet, evita subidas gigantes por error
 ALLOWED_EXTENSIONS = {".png": "image/png", ".jpg": "image/jpeg", ".jpeg": "image/jpeg", ".gif": "image/gif", ".webp": "image/webp"}
@@ -40,11 +37,7 @@ async def upload_image(file: UploadFile) -> dict:
     if len(contents) > MAX_IMAGE_BYTES:
         raise HTTPException(status_code=400, detail="La imagen supera el límite de 5 MB.")
 
-    IMAGES_DIR.mkdir(parents=True, exist_ok=True)
-    filename = f"{uuid.uuid4().hex}{ext}"
-    (IMAGES_DIR / filename).write_bytes(contents)
-
-    return {"image_url": f"/data/images/{filename}"}
+    return {"image_url": image_store.save(f"{uuid.uuid4().hex}{ext}", contents)}
 
 
 # --- Tarjetas generadas (Resultados / Top 3) --------------------------------
@@ -77,7 +70,7 @@ class TopCardRequest(BaseModel):
 @router.post("/card/results")
 def create_results_card(payload: ResultsCardRequest) -> dict:
     png = card_service.render_results_card(payload.title, payload.subtitle, [m.model_dump() for m in payload.matches])
-    return {"image_url": card_service.save_card(png, IMAGES_DIR)}
+    return {"image_url": card_service.save_card(png)}
 
 
 @router.post("/card/top")
@@ -85,4 +78,4 @@ def create_top_card(payload: TopCardRequest) -> dict:
     png = card_service.render_top_card(
         payload.title, payload.subtitle, payload.unit, [e.model_dump() for e in payload.entries]
     )
-    return {"image_url": card_service.save_card(png, IMAGES_DIR)}
+    return {"image_url": card_service.save_card(png)}

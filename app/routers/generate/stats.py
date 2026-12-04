@@ -5,7 +5,7 @@ from fastapi import APIRouter, HTTPException
 from pydantic import BaseModel
 
 from app.routers.generate._shared import GenerateResult, TodayMatchInfo, _closing_tags_for, _generate_variants, _result, _suggested_teams_for
-from app.routers.images import IMAGES_DIR
+from app.services import image_store
 from app.services.duel_service import reconcile_player_casing
 from app.services.golgg_service import (
     GolGGError,
@@ -118,11 +118,9 @@ def get_team_vs_logo(team_a: str, team_b: str) -> dict:
         missing = team_a if not logo_a_url else team_b
         raise HTTPException(status_code=404, detail=f"No encontramos el escudo de '{missing}'.")
 
-    IMAGES_DIR.mkdir(parents=True, exist_ok=True)
     filename = deterministic_image_name("vs2", logo_a_url, logo_b_url, team_a, team_b)
-    target = IMAGES_DIR / filename
-    if target.exists():
-        return {"image_url": f"/data/images/{filename}"}
+    if image_store.exists(filename):
+        return {"image_url": image_store.url_for(filename)}
 
     logo_a, logo_b = fetch_logos_parallel([logo_a_url, logo_b_url])
     if isinstance(logo_a, Exception) or isinstance(logo_b, Exception):
@@ -133,8 +131,7 @@ def get_team_vs_logo(team_a: str, team_b: str) -> dict:
     except ImageComposeError as exc:
         raise HTTPException(status_code=502, detail=str(exc)) from exc
 
-    target.write_bytes(composed)
-    return {"image_url": f"/data/images/{filename}"}
+    return {"image_url": image_store.save(filename, composed)}
 
 
 @router.get("/branded-image")
@@ -165,19 +162,16 @@ def get_branded_image(team_a: str | None = None, team_b: str | None = None) -> d
         used_names.append(name)
         team_logo_bytes_list.append(data)
 
-    IMAGES_DIR.mkdir(parents=True, exist_ok=True)
     filename = deterministic_image_name("branded2", *used_urls, *used_names)
-    target = IMAGES_DIR / filename
-    if target.exists():
-        return {"image_url": f"/data/images/{filename}"}
+    if image_store.exists(filename):
+        return {"image_url": image_store.url_for(filename)}
 
     try:
         composed = compose_branded_image(team_logo_bytes_list, used_names)
     except ImageComposeError as exc:
         raise HTTPException(status_code=502, detail=str(exc)) from exc
 
-    target.write_bytes(composed)
-    return {"image_url": f"/data/images/{filename}"}
+    return {"image_url": image_store.save(filename, composed)}
 
 
 @router.get("/stats/available-tournaments")
