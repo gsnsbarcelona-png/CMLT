@@ -7,6 +7,7 @@ from zoneinfo import ZoneInfo
 import httpx
 
 from app.config import settings
+from app.services import char_count
 from app.services.phrasing import choose
 
 LOLESPORTS_API_BASE = "https://esports-api.lolesports.com/persisted/gw"
@@ -381,13 +382,13 @@ def format_results_tweet(results: list[ResultInfo], league_slugs: list[str], max
     header = _results_header(results, league_slugs)
     lines = [_result_line(r) for r in results]
     text = "\n".join([header, "", *lines])
-    if max_chars is None or len(text) <= max_chars:
+    if max_chars is None or char_count.count_chars(text) <= max_chars:
         return text
     for keep in range(len(lines) - 1, 0, -1):
         missing = len(lines) - keep
         more = f"…y {missing} partido más" if missing == 1 else f"…y {missing} partidos más"
         text = "\n".join([header, "", *lines[:keep], more])
-        if len(text) <= max_chars:
+        if char_count.count_chars(text) <= max_chars:
             return text
     return text
 
@@ -396,11 +397,11 @@ def format_results_thread(results: list[ResultInfo], league_slugs: list[str], cl
     """Todos los resultados repartidos en tweets de <=280 caracteres (cada
     uno con su "(n/total)"); el cierre de arrobas/hashtags va en el ultimo."""
     lines = [_result_line(r) for r in results]
-    reserve = len(" (9/9)")
+    reserve = char_count.count_chars(" (9/9)")
     chunks: list[list[str]] = [[]]
     for line in lines:
         trial = "\n".join([*chunks[-1], line])
-        if chunks[-1] and len(trial) + reserve + 60 > TWEET_LIMIT:
+        if chunks[-1] and char_count.count_chars(trial) + reserve + 60 > TWEET_LIMIT:
             chunks.append([line])
         else:
             chunks[-1].append(line)
@@ -412,7 +413,7 @@ def format_results_thread(results: list[ResultInfo], league_slugs: list[str], cl
         tweets.append(body)
     if closing:
         # El cierre va en el ultimo tweet; si no cabe, en un tweet aparte.
-        if len(tweets[-1]) + 2 + len(closing) <= TWEET_LIMIT:
+        if char_count.count_chars(tweets[-1]) + 2 + char_count.count_chars(closing) <= TWEET_LIMIT:
             tweets[-1] += f"\n\n{closing}"
         else:
             tweets.append(closing)

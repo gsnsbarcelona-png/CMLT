@@ -77,3 +77,10 @@ def test_changing_password_invalidates_sessions(client, password, monkeypatch):
 
 def test_assetlinks_is_public_and_404_when_missing(client, password):
     assert client.get("/.well-known/assetlinks.json").status_code == 404
+
+
+def test_service_worker_cache_is_versioned_by_commit(client, monkeypatch):
+    monkeypatch.setenv("RENDER_GIT_COMMIT", "abcdef1234567890")
+    body = client.get("/sw.js").text
+    assert 'const CACHE = "tweet-automation-abcdef123456";' in body
+    assert "__APP_VERSION__" not in body

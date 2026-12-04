@@ -220,7 +220,10 @@ def generate_stats(payload: StatGenerateRequest) -> GenerateResult:
         # fetch_all_player_ranks resuelve ambos en paralelo (mismo helper que ya
         # usa la comparacion equipo-vs-equipo, dos ramas mas abajo) en vez de dos
         # pedidos secuenciales a lolpros.gg.
-        ranks, unresolved = fetch_all_player_ranks([ranked_player_a, ranked_player_b])
+        try:
+            ranks, unresolved = fetch_all_player_ranks([ranked_player_a, ranked_player_b])
+        except RankedError as exc:
+            raise HTTPException(status_code=502, detail=str(exc)) from exc
         if unresolved:
             raise HTTPException(
                 status_code=400,
@@ -251,12 +254,12 @@ def generate_stats(payload: StatGenerateRequest) -> GenerateResult:
         roster_b = reconcile_player_casing(roster_b, known_players)
 
         # Los dos equipos en paralelo (cada uno ya paraleliza sus jugadores).
-        with ThreadPoolExecutor(max_workers=2) as pool:
-            future_a = pool.submit(fetch_all_player_ranks, roster_a)
-            future_b = pool.submit(fetch_all_player_ranks, roster_b)
-            ranks_a, _unresolved_a = future_a.result()
-            ranks_b, _unresolved_b = future_b.result()
         try:
+            with ThreadPoolExecutor(max_workers=2) as pool:
+                future_a = pool.submit(fetch_all_player_ranks, roster_a)
+                future_b = pool.submit(fetch_all_player_ranks, roster_b)
+                ranks_a, _unresolved_a = future_a.result()
+                ranks_b, _unresolved_b = future_b.result()
             candidate = compute_team_vs_team_candidate(ranked_team_a, ranked_team_b, ranks_a, ranks_b)
         except RankedError as exc:
             raise HTTPException(status_code=502, detail=str(exc)) from exc

@@ -5,7 +5,7 @@ from contextlib import asynccontextmanager
 from pathlib import Path
 
 from fastapi import FastAPI, HTTPException
-from fastapi.responses import FileResponse
+from fastapi.responses import FileResponse, Response
 from fastapi.staticfiles import StaticFiles
 from sqlalchemy import text
 from sqlmodel import Session
@@ -16,6 +16,7 @@ from app.config import settings
 from app.db import engine, init_db
 from app.routers import backup, generate, images, suggestions, tweets
 from app.routers.images import IMAGES_DIR
+from app.version import current_commit
 from app.version import router as version_router
 
 
@@ -37,6 +38,8 @@ async def lifespan(app: FastAPI):
     # cualquiera podria usar la API, asi que mejor no arrancar.
     if os.environ.get("RENDER") and not settings.app_password:
         raise RuntimeError("APP_PASSWORD no está configurada: la app es pública en Render y quedaría abierta.")
+    if settings.app_password and len(settings.app_password) < 12:
+        logger.warning("APP_PASSWORD tiene menos de 12 caracteres: usa una más larga y aleatoria si la app es pública")
     init_db()
     IMAGES_DIR.mkdir(parents=True, exist_ok=True)
     if settings.prewarm_cache:
@@ -114,8 +117,13 @@ def login_page() -> FileResponse:
 # El service worker se sirve desde la raiz (y no desde /static/) para que su
 # alcance cubra toda la app.
 @app.get("/sw.js")
-def service_worker() -> FileResponse:
-    return FileResponse("static/sw.js", media_type="text/javascript", headers={"Cache-Control": "no-cache"})
+def service_worker() -> Response:
+    # La version de la cache del service worker es el commit desplegado: cada
+    # despliegue cambia /sw.js, el navegador instala el nuevo y descarta la
+    # copia vieja de la interfaz.
+    version = (current_commit() or "dev")[:12]
+    body = Path("static/sw.js").read_text(encoding="utf-8").replace("__APP_VERSION__", version)
+    return Response(body, media_type="text/javascript", headers={"Cache-Control": "no-cache"})
 
 
 # Verificacion de dominio para el APK generado con Bubblewrap (Trusted Web

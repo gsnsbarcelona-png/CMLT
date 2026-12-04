@@ -184,10 +184,10 @@ def test_fetch_all_player_ranks_survives_per_player_network_error(mocker):
 
     mocker.patch("app.services.ranked_service.fetch_player_rank", side_effect=fake_fetch)
 
-    resolved, unresolved = fetch_all_player_ranks(["Escik", "Andariel"])
+    resolved, unresolved = fetch_all_player_ranks(["Escik", "Andariel", "Fulano", "Mengano"])
 
     assert unresolved == ["Escik"]
-    assert [r.player for r in resolved] == ["Andariel"]
+    assert [r.player for r in resolved] == ["Andariel", "Fulano", "Mengano"]
 
 
 def test_fetch_all_player_ranks_empty_input():
@@ -317,3 +317,37 @@ def test_compute_team_vs_team_candidate_raises_when_a_side_has_no_ranks():
 
     with pytest.raises(RankedError):
         compute_team_vs_team_candidate("UCAM Esports", "Barca eSports", [_rank("Escik", "Gold", 20)], [])
+
+
+def test_rate_limit_aborts_whole_batch_instead_of_partial_leader(mocker):
+    # Si lolpros.gg empieza a limitar a mitad de tanda, no se puede devolver un
+    # "lider" calculado con la mitad de los jugadores.
+    from app.services import ranked_service
+
+    def fake_get(url, **kwargs):
+        return _fake_response("", status_code=429)
+
+    mocker.patch("app.services.ranked_service.httpx.get", side_effect=fake_get)
+    with pytest.raises(ranked_service.RankedRateLimitedError):
+        ranked_service.fetch_all_player_ranks([f"p{i}" for i in range(10)])
+
+
+def test_rate_limit_backoff_skips_further_requests(mocker):
+    from app.services import ranked_service
+
+    get = mocker.patch(
+        "app.services.ranked_service.httpx.get", return_value=_fake_response("", status_code=429)
+    )
+    with pytest.raises(ranked_service.RankedRateLimitedError):
+        ranked_service.fetch_player_rank("uno")
+    with pytest.raises(ranked_service.RankedRateLimitedError):
+        ranked_service.fetch_player_rank("dos")
+    assert get.call_count == 1
+
+
+def test_too_many_network_failures_raise(mocker):
+    from app.services import ranked_service
+
+    mocker.patch("app.services.ranked_service.httpx.get", side_effect=httpx.ConnectTimeout("timeout"))
+    with pytest.raises(ranked_service.RankedError):
+        ranked_service.fetch_all_player_ranks(["a", "b", "c"])

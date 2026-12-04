@@ -129,7 +129,9 @@ def _base(title: str, subtitle: str) -> tuple[Image.Image, ImageDraw.ImageDraw]:
 
 def _png(img: Image.Image) -> bytes:
     buf = BytesIO()
-    img.save(buf, format="PNG", optimize=True)
+    # optimize=True probaba todas las estrategias de zlib (segundos de CPU por
+    # tarjeta en la instancia gratuita) para ahorrar pocos KB; X recomprime igual.
+    img.save(buf, format="PNG", compress_level=3)
     return buf.getvalue()
 
 

@@ -3,7 +3,14 @@ import random
 
 from app.config import settings
 from app.services.golgg.config import get_current_tournament
-from app.services.golgg.models import GolGGError, PlayerStat, StatCandidate, StatFocusNotFoundError, TeamStat
+from app.services.golgg.models import (
+    GolGGError,
+    PlayerStat,
+    StatCandidate,
+    StatFocusNotFoundError,
+    TeamStat,
+    with_enough_games,
+)
 from app.services.phrasing import choose
 
 
@@ -37,6 +44,8 @@ def compute_candidates(
     team_stats: list[TeamStat], player_stats: list[PlayerStat], categories: set[str]
 ) -> list[StatCandidate]:
     candidates: list[StatCandidate] = []
+    team_stats = with_enough_games(team_stats)
+    player_stats = with_enough_games(player_stats)
 
     if "teams" in categories and team_stats:
         best_kda = max(team_stats, key=lambda t: t.kda)

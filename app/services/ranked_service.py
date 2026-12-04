@@ -20,6 +20,11 @@ class RankedError(Exception):
     pass
 
 
+class RankedRateLimitedError(RankedError):
+    """lolpros.gg nos esta limitando (403/429): hay que cortar la tanda entera,
+    no seguir con los jugadores que falten ni publicar un "lider" incompleto."""
+
+
 # Solo consulta en vivo al generar (sin historial persistido, decision del
 # usuario) -- pero una cache corta evita repetir ~30 pedidos a lolpros.gg si
 # se genera "ranked" varias veces seguidas en pocos minutos.
@@ -32,6 +37,14 @@ _negative_cache: dict[str, tuple[float, int]] = {}
 _CACHE_MAX_ENTRIES = 200
 _NOT_FOUND_STATUSES = {404, 500}  # lolpros.gg devuelve 500 para algunos slugs inexistentes (visto en vivo)
 _RATE_LIMIT_STATUSES = {403, 429}
+# Tras un 403/429 no se vuelve a pedir nada a lolpros.gg durante un rato (si
+# no, el resto de la tanda en paralelo sigue golpeando y empeora el bloqueo).
+_RATE_LIMIT_BACKOFF_SECONDS = 120
+_rate_limited_until = 0.0
+# Si fallan por red mas de esta fraccion de los jugadores de una tanda, los
+# datos no son representativos ("el de mayor elo" podria ser falso): error.
+_MAX_FAILED_FRACTION = 1 / 3
+_RATE_LIMIT_MESSAGE = "lolpros.gg nos está limitando las peticiones. Espera unos minutos y vuelve a intentarlo."
 
 
 def _purge(cache: dict, ttl: float, now: float) -> None:
@@ -49,6 +62,7 @@ def _cached_get(url: str) -> tuple[int, str]:
     distinto de 200, cacheado poco tiempo). 403/429 -> RankedError (nos estan
     limitando; no se cachea ni se reintenta). Otros >=400 -> "no encontrado"
     sin cachear."""
+    global _rate_limited_until
     now = time.monotonic()
     cached = _http_cache.get(url)
     if cached is not None and now - cached[0] < _CACHE_TTL_SECONDS:
@@ -56,6 +70,8 @@ def _cached_get(url: str) -> tuple[int, str]:
     negative = _negative_cache.get(url)
     if negative is not None and now - negative[0] < _NEGATIVE_TTL_SECONDS:
         return negative[1], ""
+    if now < _rate_limited_until:
+        raise RankedRateLimitedError(_RATE_LIMIT_MESSAGE)
 
     try:
         response = httpx.get(url, headers=LOLPROS_HEADERS, timeout=10.0)
@@ -67,9 +83,8 @@ def _cached_get(url: str) -> tuple[int, str]:
     status = response.status_code
     if status in _RATE_LIMIT_STATUSES:
         logger.warning("lolpros.gg respondió %s para %s (limitación de peticiones)", status, url)
-        raise RankedError(
-            "lolpros.gg nos está limitando las peticiones. Espera unos minutos y vuelve a intentarlo."
-        )
+        _rate_limited_until = now + _RATE_LIMIT_BACKOFF_SECONDS
+        raise RankedRateLimitedError(_RATE_LIMIT_MESSAGE)
     if status >= 400:
         if status in _NOT_FOUND_STATUSES:
             _purge(_negative_cache, _NEGATIVE_TTL_SECONDS, now)
@@ -178,37 +193,45 @@ def fetch_player_rank(player_name: str) -> PlayerRank | None:
     )
 
 
-def _safe_fetch_player_rank(player_name: str) -> PlayerRank | None:
-    """Igual que fetch_player_rank, pero nunca propaga RankedError -- un
-    problema de red puntual en UN jugador (dentro de una tanda de ~30 en
-    paralelo) no debe tirar abajo toda la generacion."""
+def _safe_fetch_player_rank(player_name: str) -> tuple[PlayerRank | None, bool]:
+    """(rango, fallo_de_red). Un problema de red puntual en UN jugador
+    (dentro de una tanda de ~30 en paralelo) no tira abajo la generacion;
+    una limitacion de lolpros.gg (403/429) si: se propaga."""
     try:
-        return fetch_player_rank(player_name)
+        return fetch_player_rank(player_name), False
+    except RankedRateLimitedError:
+        raise
     except RankedError as exc:
         logger.warning("Rango de %s no resuelto: %s", player_name, exc)
-        return None
+        return None, True
 
 
 def fetch_all_player_ranks(
-    player_names: list[str], max_workers: int = 12
+    player_names: list[str], max_workers: int = 4
 ) -> tuple[list[PlayerRank], list[str]]:
-    """Resuelve el rango de varios jugadores en paralelo (si no, ~30 pedidos
-    secuenciales a lolpros.gg tardarian demasiado). Devuelve (resueltos,
+    """Resuelve el rango de varios jugadores en paralelo (pocos a la vez, para
+    no disparar el limite de lolpros.gg). Devuelve (resueltos,
     nombres_no_resueltos) -- jugadores sin match o con un fallo de red
-    puntual no rompen el tweet, solo se excluyen."""
+    puntual no rompen el tweet, solo se excluyen. Si lolpros.gg nos limita, o
+    fallan por red demasiados jugadores, levanta RankedError: con datos tan
+    incompletos "el de mayor elo de la liga" podria ser falso."""
     names = sorted({n.strip() for n in player_names if n.strip()})
     if not names:
         return [], []
 
     resolved: list[PlayerRank] = []
     unresolved: list[str] = []
+    network_failures = 0
     with ThreadPoolExecutor(max_workers=max_workers) as pool:
         results = pool.map(_safe_fetch_player_rank, names)
-        for name, rank in zip(names, results):
+        for name, (rank, failed) in zip(names, results):
+            network_failures += failed
             if rank is None:
                 unresolved.append(name)
             else:
                 resolved.append(rank)
+    if network_failures and network_failures > len(names) * _MAX_FAILED_FRACTION:
+        raise RankedError("lolpros.gg no está respondiendo bien. Intenta de nuevo en unos minutos.")
     return resolved, unresolved
 
 

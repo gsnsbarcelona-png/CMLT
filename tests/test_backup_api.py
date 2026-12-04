@@ -41,3 +41,18 @@ def test_database_url_normalization():
 
 def test_health_checks_database(client):
     assert client.get("/api/health").json() == {"status": "ok"}
+
+
+def test_restore_rejects_malicious_tweet_id(client):
+    payload = {"tweets": [{"content": "x", "status": "published", "tweet_id": '1" onmouseover="alert(1)'}]}
+    assert client.post("/api/restore", json=payload).status_code == 422
+
+
+def test_restore_rejects_unknown_status_and_recomputes_char_count(client):
+    assert client.post("/api/restore", json={"tweets": [{"content": "x", "status": "hackeado"}]}).status_code == 422
+    res = client.post("/api/restore", json={"tweets": [{"content": "hola 🔥", "char_count": 9999, "status": "publishing"}]})
+    assert res.status_code == 200
+    tweet = client.get("/api/tweets").json()
+    tweet = tweet[0] if isinstance(tweet, list) else tweet["items"][0]
+    assert tweet["char_count"] == 7
+    assert tweet["status"] == "failed"

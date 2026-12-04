@@ -11,6 +11,7 @@ import pytest
 from bs4 import BeautifulSoup
 
 from app.services import golgg_service as g
+from app.services.golgg import client
 
 FIXTURES = Path(__file__).parent / "fixtures"
 TOURNAMENT = "LES 2026 Summer"
@@ -27,7 +28,9 @@ def _fixture(name: str) -> str:
 def patch_html(monkeypatch):
     def _patch(name: str):
         html = _fixture(name)
-        monkeypatch.setattr(g, "_cached_get", lambda url: html)
+        # Se parchea en golgg.client, que es donde lo buscan stats/h2h (la
+        # fachada golgg_service solo lo reexporta).
+        monkeypatch.setattr(client, "_cached_get", lambda url: html)
     return _patch
 
 

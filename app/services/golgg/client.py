@@ -27,6 +27,12 @@ _CACHE_TTL_SECONDS = 900
 _MAX_ATTEMPTS = 2
 _RETRY_BACKOFF_SECONDS = 1.0
 _http_cache: dict[str, tuple[float, str]] = {}
+# Cache negativa: si una URL acaba de fallar (tras sus reintentos), no se
+# vuelve a pedir durante un rato. Un mismo pack semanal pide la misma pagina
+# varias veces y, con gol.gg caido o limitandonos, cada pedido repetia los
+# reintentos y las esperas (y empeoraba el rate limit).
+_FAILURE_TTL_SECONDS = 90
+_failure_cache: dict[str, tuple[float, str]] = {}
 
 
 def _cached_get(url: str) -> str:
@@ -34,6 +40,12 @@ def _cached_get(url: str) -> str:
     now = time.monotonic()
     if cached is not None and now - cached[0] < _CACHE_TTL_SECONDS:
         return cached[1]
+
+    failed = _failure_cache.get(url)
+    if failed is not None and now - failed[0] < _FAILURE_TTL_SECONDS:
+        if cached is not None:
+            return cached[1]
+        raise GolGGError(failed[1])
 
     last_error: Exception | None = None
     message = "No se pudo obtener las estadísticas de gol.gg. Intenta de nuevo en unos minutos."
@@ -54,10 +66,12 @@ def _cached_get(url: str) -> str:
             logger.warning("gol.gg fallo de red en %s (intento %d/%d): %s", url, attempt + 1, _MAX_ATTEMPTS, exc)
         else:
             _http_cache[url] = (now, response.text)
+            _failure_cache.pop(url, None)
             return response.text
         if attempt + 1 < _MAX_ATTEMPTS:
             time.sleep(_RETRY_BACKOFF_SECONDS * (attempt + 1))
 
+    _failure_cache[url] = (time.monotonic(), message)
     # Si gol.gg falla pero hay una copia caducada, mejor datos algo viejos
     # que un error (los stats cambian por partido, no por minuto).
     if cached is not None:
@@ -66,7 +80,10 @@ def _cached_get(url: str) -> str:
     raise GolGGError(message) from last_error
 
 
-@functools.lru_cache(maxsize=64)
+# Pocas entradas: cada arbol de BeautifulSoup de una pagina de gol.gg ocupa
+# varios MB y con 64 la instancia gratuita de Render (512 MB) se quedaba sin
+# memoria. Una generacion usa pocas paginas a la vez.
+@functools.lru_cache(maxsize=8)
 def _parse_table(html: str, table_class: str):
     """Parsear una pagina de gol.gg con BeautifulSoup es CPU pura y se
     repetia en cada llamada aunque el HTML ya estuviera cacheado. El mismo
