@@ -14,5 +14,10 @@ services:
       # Se pueden anadir luego en Render -> Environment.
       - key: APP_PASSWORD
         sync: false
+      # Postgres externo (Neon o Supabase, gratis) para que tweets e imagenes
+      # sobrevivan a cada despliegue: el disco del plan gratuito se borra.
+      # Formato postgres://... o postgresql://... (ver README).
+      - key: DATABASE_URL
+        sync: false
       - key: SESSION_SECRET
         generateValue: true

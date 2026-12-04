@@ -109,11 +109,10 @@ def test_publish_with_external_image_url_uploads_and_attaches(mocker):
     assert create_kwargs["media_ids"] == ["987"]
 
 
-def test_publish_with_local_image_url_reads_from_disk(mocker, tmp_path, monkeypatch):
-    monkeypatch.setattr(x_service, "_PROJECT_ROOT", tmp_path)
-    images_dir = tmp_path / "data" / "images"
-    images_dir.mkdir(parents=True)
-    (images_dir / "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa.png").write_bytes(b"local-bytes")
+def test_publish_with_local_image_url_reads_from_store(mocker):
+    from app.services import image_store
+
+    image_store.save("aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa.png", b"local-bytes")
 
     fake_media = SimpleNamespace(media_id=1)
     upload_mock = mocker.patch("tweepy.API.media_upload", return_value=fake_media)
@@ -134,9 +133,7 @@ def test_publish_image_download_failure_raises(mocker):
         x_service.publish_tweet("hola", "http://static.lolesports.com/teams/logo.png")
 
 
-def test_publish_local_image_missing_raises(tmp_path, monkeypatch):
-    monkeypatch.setattr(x_service, "_PROJECT_ROOT", tmp_path)
-
+def test_publish_local_image_missing_raises():
     with pytest.raises(x_service.XPublishError, match="No se encontró"):
         x_service.publish_tweet("hola", "/data/images/cccccccccccccccccccccccccccccccc.png")
 
@@ -150,12 +147,11 @@ def test_publish_media_upload_rejected_raises(mocker):
 
 
 def test_publish_with_generated_card_png(mocker, tmp_path, monkeypatch):
-    """image_url de una tarjeta generada (PNG en IMAGES_DIR) se sube y se adjunta."""
-    monkeypatch.setattr(x_service, "_PROJECT_ROOT", tmp_path)
-    images_dir = tmp_path / "data" / "images"
-    images_dir.mkdir(parents=True)
+    """image_url de una tarjeta generada (PNG en el almacén de imágenes) se sube y se adjunta."""
+    from app.services import image_store
+
     png = b"\x89PNG\r\n\x1a\n" + b"card"
-    (images_dir / "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb.png").write_bytes(png)
+    image_store.save("bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb.png", png)
 
     upload_mock = mocker.patch("tweepy.API.media_upload", return_value=SimpleNamespace(media_id=7))
     create_mock = mocker.patch("tweepy.Client.create_tweet", return_value=SimpleNamespace(data={"id": "9"}))

@@ -1,5 +1,6 @@
 import logging
 import os
+import re
 import threading
 from contextlib import asynccontextmanager
 from pathlib import Path
@@ -12,10 +13,11 @@ from sqlmodel import Session
 
 from app.auth import auth_middleware
 from app.auth import router as auth_router
+from app import db
 from app.config import settings
 from app.db import engine, init_db
 from app.routers import backup, generate, images, suggestions, tweets
-from app.routers.images import IMAGES_DIR
+from app.services import image_store
 from app.version import current_commit
 from app.version import router as version_router
 
@@ -41,7 +43,16 @@ async def lifespan(app: FastAPI):
     if settings.app_password and len(settings.app_password) < 12:
         logger.warning("APP_PASSWORD tiene menos de 12 caracteres: usa una más larga y aleatoria si la app es pública")
     init_db()
-    IMAGES_DIR.mkdir(parents=True, exist_ok=True)
+    if db.DATABASE_URL.startswith("sqlite") and os.environ.get("RENDER"):
+        logger.warning(
+            "Sin DATABASE_URL: en Render los tweets y las imágenes se pierden en cada despliegue o reinicio"
+        )
+    try:
+        pruned = image_store.prune_orphans()
+        if pruned:
+            logger.info("Borradas %d imágenes sin usar de más de 30 días", pruned)
+    except Exception:
+        logger.exception("No se pudieron limpiar las imágenes viejas")
     if settings.prewarm_cache:
         threading.Thread(target=_prewarm, daemon=True, name="prewarm").start()
     yield
@@ -101,7 +112,19 @@ def config_check() -> dict:
 
 
 app.mount("/static", StaticFiles(directory="static"), name="static")
-app.mount("/data/images", StaticFiles(directory=str(IMAGES_DIR), check_dir=False), name="images")
+LOCAL_IMAGE_NAME_RE = re.compile(r"^[0-9a-f]{32}\.(png|jpg|jpeg|gif|webp)$")
+
+
+@app.get("/data/images/{name}")
+def stored_image(name: str) -> Response:
+    if not LOCAL_IMAGE_NAME_RE.match(name):
+        raise HTTPException(status_code=404)
+    stored = image_store.load(name)
+    if stored is None:
+        raise HTTPException(status_code=404)
+    data, content_type = stored
+    # El nombre es unico (uuid o hash del contenido): se puede cachear para siempre.
+    return Response(data, media_type=content_type, headers={"Cache-Control": "private, max-age=31536000, immutable"})
 
 
 @app.get("/")

@@ -556,7 +556,6 @@ def test_generate_stats_rivalry_suggests_both_teams(client, mocker):
 
 
 def test_get_team_vs_logo_success(client, mocker, tmp_path, monkeypatch):
-    monkeypatch.setattr("app.routers.generate.stats.IMAGES_DIR", tmp_path)
     mocker.patch(
         "app.routers.generate.stats.get_les_team_logo_url",
         side_effect=lambda t: f"http://static.lolesports.com/teams/{t}.png",
@@ -573,9 +572,10 @@ def test_get_team_vs_logo_success(client, mocker, tmp_path, monkeypatch):
     body = res.json()
     assert body["image_url"].startswith("/data/images/")
     assert body["image_url"].endswith(".png")
-    saved = list(tmp_path.glob("*.png"))
-    assert len(saved) == 1
-    assert saved[0].read_bytes() == b"composed-png-bytes"
+    from app.services import image_store
+
+    assert image_store.count() == 1
+    assert image_store.load(body["image_url"].rsplit("/", 1)[1])[0] == b"composed-png-bytes"
 
 
 def test_get_team_vs_logo_missing_team_returns_404(client, mocker):
@@ -615,7 +615,6 @@ def test_get_team_vs_logo_compose_failure_returns_502(client, mocker):
 
 
 def test_get_branded_image_success(client, mocker, tmp_path, monkeypatch):
-    monkeypatch.setattr("app.routers.generate.stats.IMAGES_DIR", tmp_path)
     mocker.patch("app.routers.generate.stats.compose_branded_image", return_value=b"composed-branded-bytes")
 
     res = client.get("/api/generate/branded-image")
@@ -624,13 +623,13 @@ def test_get_branded_image_success(client, mocker, tmp_path, monkeypatch):
     body = res.json()
     assert body["image_url"].startswith("/data/images/")
     assert body["image_url"].endswith(".png")
-    saved = list(tmp_path.glob("*.png"))
-    assert len(saved) == 1
-    assert saved[0].read_bytes() == b"composed-branded-bytes"
+    from app.services import image_store
+
+    assert image_store.count() == 1
+    assert image_store.load(body["image_url"].rsplit("/", 1)[1])[0] == b"composed-branded-bytes"
 
 
 def test_get_branded_image_includes_team_logos_when_provided(client, mocker, tmp_path, monkeypatch):
-    monkeypatch.setattr("app.routers.generate.stats.IMAGES_DIR", tmp_path)
     mocker.patch(
         "app.routers.generate.stats.get_les_team_logo_url",
         side_effect=lambda t: f"http://static.lolesports.com/teams/{t}.png",
@@ -654,7 +653,6 @@ def test_get_branded_image_includes_team_logos_when_provided(client, mocker, tmp
 def test_get_branded_image_skips_team_logo_when_not_found(client, mocker, tmp_path, monkeypatch):
     # Best-effort: si no se encuentra o no se puede descargar el escudo de un
     # equipo, la imagen de marca se arma igual, sin ese escudo.
-    monkeypatch.setattr("app.routers.generate.stats.IMAGES_DIR", tmp_path)
     mocker.patch("app.routers.generate.stats.get_les_team_logo_url", return_value=None)
     compose_mock = mocker.patch(
         "app.routers.generate.stats.compose_branded_image", return_value=b"composed-branded-bytes"
@@ -667,7 +665,6 @@ def test_get_branded_image_skips_team_logo_when_not_found(client, mocker, tmp_pa
 
 
 def test_get_branded_image_skips_team_logo_on_download_failure(client, mocker, tmp_path, monkeypatch):
-    monkeypatch.setattr("app.routers.generate.stats.IMAGES_DIR", tmp_path)
     mocker.patch(
         "app.routers.generate.stats.get_les_team_logo_url",
         return_value="http://static.lolesports.com/teams/x.png",

@@ -1,6 +1,7 @@
 from datetime import datetime, timezone
 from typing import Optional
 
+from sqlalchemy import Column, LargeBinary
 from sqlmodel import Field, SQLModel
 
 
@@ -19,3 +20,12 @@ class Tweet(SQLModel, table=True):
     tweet_id: Optional[str] = None
     error_message: Optional[str] = None
     image_url: Optional[str] = None  # ruta propia ("/data/images/...") o URL externa (escudo de lolesports.com)
+
+
+class StoredImage(SQLModel, table=True):
+    """Imagen propia guardada en la base (ver services/image_store.py)."""
+
+    name: str = Field(primary_key=True, max_length=40)  # "<32 hex>.<ext>"
+    content_type: str
+    data: bytes = Field(sa_column=Column(LargeBinary, nullable=False))
+    created_at: datetime = Field(default_factory=_utcnow, index=True)

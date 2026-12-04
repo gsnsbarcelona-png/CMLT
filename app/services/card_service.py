@@ -4,7 +4,6 @@ pintan los datos que ya se generaron. Estilo sobrio: fondo oscuro, acento azul."
 
 import uuid
 from io import BytesIO
-from pathlib import Path
 
 from PIL import Image, ImageDraw, ImageFont
 
@@ -213,9 +212,8 @@ def render_top_card(title: str, subtitle: str, unit: str, entries: list[dict]) -
     return _png(img)
 
 
-def save_card(png: bytes, images_dir: Path) -> str:
+def save_card(png: bytes) -> str:
     """Guarda el PNG igual que las subidas de /api/images (uuid4 hex)."""
-    images_dir.mkdir(parents=True, exist_ok=True)
-    filename = f"{uuid.uuid4().hex}.png"
-    (images_dir / filename).write_bytes(png)
-    return f"/data/images/{filename}"
+    from app.services import image_store
+
+    return image_store.save(f"{uuid.uuid4().hex}.png", png)

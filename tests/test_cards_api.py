@@ -4,6 +4,7 @@ from io import BytesIO
 from PIL import Image
 
 from app.routers import images as images_module
+from app.services import image_store
 from app.services import card_service
 from app.services.image_urls import is_allowed_image_url
 
@@ -52,15 +53,13 @@ def test_save_sample_cards_if_requested():
 
 
 def test_endpoints_store_valid_png(client, tmp_path, monkeypatch):
-    images_dir = tmp_path / "images"
-    monkeypatch.setattr(images_module, "IMAGES_DIR", images_dir)
     for path, body in (("/api/images/card/results", RESULTS), ("/api/images/card/top", TOP)):
         res = client.post(path, json=body)
         assert res.status_code == 200, res.text
         url = res.json()["image_url"]
         assert is_allowed_image_url(url)
-        _check_png((images_dir / url.rsplit("/", 1)[1]).read_bytes())
-    assert len(list(images_dir.iterdir())) == 2
+        _check_png(image_store.load(url.rsplit("/", 1)[1])[0])
+    assert image_store.count() == 2
 
 
 def test_generate_payloads_feed_card_endpoints(client, mocker, tmp_path, monkeypatch):
@@ -69,7 +68,6 @@ def test_generate_payloads_feed_card_endpoints(client, mocker, tmp_path, monkeyp
     from app.services import lolesports_service
     from tests.test_generate_top_ranking_api import _players
 
-    monkeypatch.setattr(images_module, "IMAGES_DIR", tmp_path / "images")
     info = lolesports_service.ResultInfo(
         start_time=datetime(2026, 11, 7, 12, tzinfo=timezone.utc), league_slug="les", block_name="Final",
         team1_name="A", team1_code="AAA", team2_name="B", team2_code="BBB", score1=3, score2=1,
@@ -86,7 +84,6 @@ def test_generate_payloads_feed_card_endpoints(client, mocker, tmp_path, monkeyp
 
 
 def test_twelve_long_rows_still_render(client, tmp_path, monkeypatch):
-    monkeypatch.setattr(images_module, "IMAGES_DIR", tmp_path / "images")
     match = {"team1": "A" * 40, "team2": "B" * 40, "score1": 2, "score2": 1, "block": "C" * 40}
     assert client.post("/api/images/card/results", json={**RESULTS, "matches": [match] * 12}).status_code == 200
     entry = {"name": "N" * 50, "value": "9" * 20}
@@ -94,8 +91,6 @@ def test_twelve_long_rows_still_render(client, tmp_path, monkeypatch):
 
 
 def test_validation_rejects_abuse(client, tmp_path, monkeypatch):
-    images_dir = tmp_path / "images"
-    monkeypatch.setattr(images_module, "IMAGES_DIR", images_dir)
     match = RESULTS["matches"][0]
     bad_results = [
         {**RESULTS, "matches": [match] * 13},
@@ -116,4 +111,4 @@ def test_validation_rejects_abuse(client, tmp_path, monkeypatch):
     ]
     for body in bad_top:
         assert client.post("/api/images/card/top", json=body).status_code == 422
-    assert not images_dir.exists() or list(images_dir.iterdir()) == []
+    assert image_store.count() == 0
