@@ -145,3 +145,19 @@ def test_league_events_are_cached_between_calls(mocker):
     lolesports_service._fetch_league_events("les")
     lolesports_service._fetch_league_events("les")
     assert fetch.call_count == 1
+
+
+def test_failed_url_is_not_retried_within_failure_ttl(mocker):
+    import httpx
+
+    from app.services.golgg import client
+    from app.services.golgg.models import GolGGError
+
+    mocker.patch.object(client.time, "sleep")
+    get = mocker.patch("httpx.get", side_effect=httpx.ConnectError("boom"))
+    with pytest.raises(GolGGError):
+        client._cached_get("https://gol.gg/caido")
+    calls = get.call_count
+    with pytest.raises(GolGGError):
+        client._cached_get("https://gol.gg/caido")
+    assert get.call_count == calls  # la segunda vez ni siquiera sale a la red

@@ -7,13 +7,15 @@ tras restaurar, el tweet queda igual pero sin imagen valida. Una copia antigua
 con la clave "templates" (de cuando existian las plantillas) se acepta e ignora."""
 
 from datetime import datetime, timezone
+from typing import Literal
 
 from fastapi import APIRouter, Depends
-from pydantic import BaseModel
+from pydantic import BaseModel, Field, field_validator
 from sqlmodel import Session, select
 
 from app.db import get_session
 from app.models import Tweet
+from app.services.char_count import count_chars
 from app.services.image_urls import is_allowed_image_url
 
 router = APIRouter(prefix="/api", tags=["backup"])
@@ -23,14 +25,21 @@ BACKUP_VERSION = 1
 
 class TweetBackup(BaseModel):
     content: str
-    status: str = "draft"
-    source: str = "manual"
+    status: Literal["draft", "published", "failed"] = "draft"
+    source: str = Field(default="manual", pattern=r"^[a-z0-9_-]{1,32}$")
     char_count: int = 0
     created_at: datetime | None = None
     published_at: datetime | None = None
-    tweet_id: str | None = None
+    # Se pinta en un enlace a x.com: solo digitos, nada que inyectar.
+    tweet_id: str | None = Field(default=None, pattern=r"^\d{1,25}$")
     error_message: str | None = None
     image_url: str | None = None
+
+    @field_validator("status", mode="before")
+    @classmethod
+    def _publishing_is_failed(cls, value):
+        # Una copia hecha a mitad de una publicacion: no se sabe si salio.
+        return "failed" if value == "publishing" else value
 
 
 class BackupFile(BaseModel):
@@ -56,10 +65,13 @@ def restore_backup(payload: BackupFile, session: Session = Depends(get_session))
 
     added = 0
     for item in payload.tweets:
+        if item.created_at is None:
+            item.created_at = datetime.now(timezone.utc)
         key = (item.content, _naive(item.created_at))
         if key in existing:
             continue
         data = item.model_dump(exclude_none=True)
+        data["char_count"] = count_chars(item.content)  # no fiarse del archivo
         image_url = data.get("image_url")
         if image_url and not is_allowed_image_url(image_url):
             data.pop("image_url")

@@ -363,16 +363,31 @@ function bindShareButton(button, getText, getImageUrl) {
 // Lote): ninguno de esos modos auto-guarda -- el usuario elige que
 // variante(s) quedan como borrador, con el mismo endpoint que usa el
 // "Guardar borrador" del compose compartido.
+// Deshabilita los botones mientras corre `fn`: un doble clic (o un toque
+// repetido en el movil con la red lenta) no debe guardar ni publicar dos veces.
+async function withBusy(buttons, fn) {
+  const list = buttons.filter(Boolean);
+  if (list.some((b) => b.disabled)) return;
+  list.forEach((b) => (b.disabled = true));
+  try {
+    return await fn();
+  } finally {
+    list.forEach((b) => (b.disabled = false));
+  }
+}
+
 function bindSaveButton(button, getText, source, getImageUrl) {
-  button.addEventListener("click", async () => {
-    try {
-      const payload = { content: getText(), source, image_url: getImageUrl ? getImageUrl() || null : null };
-      await api("/api/tweets", { method: "POST", body: JSON.stringify(payload) });
-      flashButtonLabel(button, "Guardado!");
-    } catch (e) {
-      toast(e.message, "error");
-    }
-  });
+  button.addEventListener("click", () =>
+    withBusy([button], async () => {
+      try {
+        const payload = { content: getText(), source, image_url: getImageUrl ? getImageUrl() || null : null };
+        await api("/api/tweets", { method: "POST", body: JSON.stringify(payload) });
+        flashButtonLabel(button, "Guardado!");
+      } catch (e) {
+        toast(e.message, "error");
+      }
+    })
+  );
 }
 
 // Imagen opcional adjunta a un tweet: mismo bloque HTML e igual logica de
@@ -1521,7 +1536,17 @@ function renderThread(parts) {
   );
 }
 
-async function handleSave(publishNow) {
+// Tweet ya creado en el ultimo intento de "Publicar ahora" que fallo: si el
+// usuario reintenta sin cambiar nada, se reintenta ESE tweet en vez de crear
+// otro (antes cada reintento dejaba un tweet "fallido" duplicado).
+let pendingComposeTweet = null;
+
+function handleSave(publishNow) {
+  const buttons = [document.getElementById("save-draft-btn"), document.getElementById("publish-now-btn")];
+  return withBusy(buttons, () => doHandleSave(publishNow));
+}
+
+async function doHandleSave(publishNow) {
   const content = document.getElementById("compose-content").value.trim();
   if (!content) {
     setComposeFeedback("El contenido no puede estar vacío.", true);
@@ -1541,10 +1566,18 @@ async function handleSave(publishNow) {
   const imageUrl = document.getElementById("image-picker").dataset.imageUrl || null;
 
   try {
-    const tweet = await api("/api/tweets", {
-      method: "POST",
-      body: JSON.stringify({ content, source: mode, image_url: imageUrl }),
-    });
+    const reuse =
+      publishNow &&
+      pendingComposeTweet &&
+      pendingComposeTweet.content === content &&
+      pendingComposeTweet.imageUrl === imageUrl;
+    const tweet = reuse
+      ? { id: pendingComposeTweet.id }
+      : await api("/api/tweets", {
+          method: "POST",
+          body: JSON.stringify({ content, source: mode, image_url: imageUrl }),
+        });
+    pendingComposeTweet = null;
 
     if (!publishNow) {
       setComposeFeedback("Borrador guardado.", false);
@@ -1552,8 +1585,10 @@ async function handleSave(publishNow) {
       return;
     }
 
+    pendingComposeTweet = { id: tweet.id, content, imageUrl };
     const published = await api(`/api/tweets/${tweet.id}/publish`, { method: "POST" });
     if (published.status === "published") {
+      pendingComposeTweet = null;
       setComposeFeedback(`Tweet publicado (id ${published.tweet_id}).`, false);
       resetCompose();
     } else {
@@ -1565,6 +1600,7 @@ async function handleSave(publishNow) {
 }
 
 function resetCompose() {
+  pendingComposeTweet = null;
   document.getElementById("compose-content").value = "";
   const imagePicker = document.getElementById("image-picker");
   imagePicker.innerHTML = imagePickerHtml();
@@ -1633,21 +1669,27 @@ function bindDraftCard(tweet) {
   bindOpenXButton(card.querySelector(".open-x-draft-btn"), () => textarea.value, () => card.dataset.imageUrl);
   bindShareButton(card.querySelector(".share-draft-btn"), () => textarea.value, () => card.dataset.imageUrl || "");
 
-  card.querySelector(".save-edit-btn").addEventListener("click", async () => {
+  const setFeedback = (message, isError) => {
+    feedback.textContent = message;
+    feedback.classList.toggle("error", isError);
+    feedback.classList.toggle("success", !isError);
+  };
+  const actionButtons = [".save-edit-btn", ".publish-btn", ".delete-btn"].map((sel) => card.querySelector(sel));
+  const busy = (fn) => () => withBusy(actionButtons, fn);
+
+  card.querySelector(".save-edit-btn").addEventListener("click", busy(async () => {
     try {
       await api(`/api/tweets/${tweet.id}`, {
         method: "PUT",
         body: JSON.stringify({ content: textarea.value, image_url: card.dataset.imageUrl || null }),
       });
-      feedback.textContent = "Guardado.";
-      feedback.classList.add("success");
+      setFeedback("Guardado.", false);
     } catch (e) {
-      feedback.textContent = e.message;
-      feedback.classList.add("error");
+      setFeedback(e.message, true);
     }
-  });
+  }));
 
-  card.querySelector(".publish-btn").addEventListener("click", async () => {
+  card.querySelector(".publish-btn").addEventListener("click", busy(async () => {
     if (!(await confirmDialog("¿Publicar este tweet ahora en X? Esta acción es pública e irreversible."))) return;
     try {
       await api(`/api/tweets/${tweet.id}`, {
@@ -1658,25 +1700,22 @@ function bindDraftCard(tweet) {
       if (published.status === "published") {
         loadDrafts();
       } else {
-        feedback.textContent = `No se pudo publicar: ${published.error_message}`;
-        feedback.classList.add("error");
+        setFeedback(`No se pudo publicar: ${published.error_message}`, true);
       }
     } catch (e) {
-      feedback.textContent = e.message;
-      feedback.classList.add("error");
+      setFeedback(e.message, true);
     }
-  });
+  }));
 
-  card.querySelector(".delete-btn").addEventListener("click", async () => {
+  card.querySelector(".delete-btn").addEventListener("click", busy(async () => {
     if (!(await confirmDialog("¿Eliminar este borrador?"))) return;
     try {
       await api(`/api/tweets/${tweet.id}`, { method: "DELETE" });
       loadDrafts();
     } catch (e) {
-      feedback.textContent = e.message;
-      feedback.classList.add("error");
+      setFeedback(e.message, true);
     }
-  });
+  }));
 }
 
 // ---------- History ----------
@@ -1706,7 +1745,7 @@ function historyCardHtml(tweet) {
   const label = tweet.status === "published" ? "Publicado" : "Fallido";
   const link =
     tweet.status === "published" && tweet.tweet_id
-      ? `<a href="https://x.com/i/web/status/${tweet.tweet_id}" target="_blank" rel="noopener">Ver en X</a>`
+      ? `<a href="https://x.com/i/web/status/${encodeURIComponent(tweet.tweet_id)}" target="_blank" rel="noopener">Ver en X</a>`
       : "";
   const error = tweet.error_message ? `<div class="card-error">${escapeHtml(tweet.error_message)}</div>` : "";
   const retryBtn = tweet.status === "failed" ? `<button class="retry-btn" data-id="${tweet.id}">Reintentar</button>` : "";
@@ -1754,6 +1793,7 @@ async function initLogout() {
     btn.hidden = false;
     btn.addEventListener("click", async () => {
       await api("/api/auth/logout", { method: "POST" });
+      navigator.serviceWorker?.controller?.postMessage("clear-cache");
       window.location.replace("/login");
     });
   } catch (e) {

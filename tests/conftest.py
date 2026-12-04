@@ -52,6 +52,7 @@ def _clear_golgg_cache():
     from app.services.golgg import client
 
     client._http_cache.clear()
+    client._failure_cache.clear()
     yield
 
 
