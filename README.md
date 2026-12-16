@@ -16,6 +16,8 @@ En Compose hay nueve modos visibles por defecto — **Calendario**, **Día de pa
 
 Cada resultado (y cada borrador/tweet del historial) tiene un botón **Copiar** para pegarlo directamente donde publiques manualmente, sin depender de la API de X. Calendario/Stats/Manual usan el editor compartido de abajo, con **Guardar borrador**/**Publicar ahora**; los modos que muestran varias variantes en tarjetas (H2H Hoy, Duelo 1v1, Efeméride, Cruce LEC) tienen un botón **Guardar** por tarjeta — nada se guarda solo, eliges qué variante(s) quedan como borrador.
 
+**Conoce al equipo** (grupo Contenido) genera un hilo de presentación de un equipo de la LES o la LEC: portada, un tweet por jugador (TOP, JUNGLA, MID, ADC, SUPPORT) con nombre real, país, edad, equipos anteriores y títulos, otro con el staff técnico y un cierre con las menciones. Marca como «(nuevo)» a los fichajes recientes. La plantilla oficial sale de LoL Esports y la ficha de cada jugador de [Leaguepedia](https://lol.fandom.com) (contenido CC BY-SA). Si la plantilla oficial aún no está actualizada, escribe los nicks en **Plantilla confirmada** (separados por comas). Lo que no está en esas fuentes no se inventa, se omite, así que revisa cada parte antes de publicarla.
+
 Cuando Calendario o Resultados no caben en un tweet salen como **hilo**. Además de Guardar/Copiar cada parte, **Publicar hilo en X** publica todas las partes encadenadas: cada una responde a la anterior, así que en X se ve como un hilo. La imagen adjunta va en la primera parte. Si una parte falla (por ejemplo por el límite de publicaciones), las anteriores quedan publicadas y el botón pasa a **Continuar hilo**, que sigue desde la que falló sin repetir nada.
 
 ### Imagen adjunta (opcional)
