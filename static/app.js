@@ -930,6 +930,8 @@ function initCompose() {
   document.getElementById("publish-now-btn").addEventListener("click", () => handleSave(true));
   document.getElementById("calendar-generate-btn").addEventListener("click", handleCalendarGenerate);
   document.getElementById("results-generate-btn").addEventListener("click", handleResultsGenerate);
+  document.getElementById("team-intro-generate-btn").addEventListener("click", handleTeamIntroGenerate);
+  document.getElementById("team-intro-league").addEventListener("change", () => loadTeamIntroTeams(true));
   document.getElementById("match-day-generate-btn").addEventListener("click", handleMatchDayPack);
   document.getElementById("weekly-pack-generate-btn").addEventListener("click", handleWeeklyPack);
   document.getElementById("weekly-pack-save-all-btn").addEventListener("click", handleWeeklyPackSaveAll);
@@ -1019,6 +1021,8 @@ function updateComposeMode() {
   document.getElementById("mode-duel").hidden = mode !== "duel";
   document.getElementById("mode-top-ranking").hidden = mode !== "top-ranking";
   document.getElementById("mode-anniversary").hidden = mode !== "anniversary";
+  document.getElementById("mode-team-intro").hidden = mode !== "team-intro";
+  if (mode === "team-intro") loadTeamIntroTeams();
   document.getElementById("mode-lec-compare").hidden = mode !== "lec-compare";
   document.getElementById("single-compose-area").hidden =
     mode === "match-day" ||
@@ -1028,6 +1032,49 @@ function updateComposeMode() {
     mode === "top-ranking" ||
     mode === "anniversary" ||
     mode === "lec-compare";
+}
+
+// ---------- Conoce al equipo ----------
+let teamIntroTeamsLeague = null;
+
+async function loadTeamIntroTeams(force = false) {
+  const league = document.getElementById("team-intro-league").value;
+  if (!force && teamIntroTeamsLeague === league) return;
+  const select = document.getElementById("team-intro-team");
+  select.innerHTML = '<option value="">Cargando equipos...</option>';
+  try {
+    const teams = await api(`/api/generate/team-intro/teams?league=${encodeURIComponent(league)}`);
+    select.innerHTML =
+      '<option value="">Elige un equipo</option>' +
+      teams.map((t) => `<option value="${escapeHtml(t)}">${escapeHtml(t)}</option>`).join("");
+    teamIntroTeamsLeague = league;
+  } catch (e) {
+    select.innerHTML = '<option value="">No se pudieron cargar los equipos</option>';
+    toast(e.message, "error");
+  }
+}
+
+async function handleTeamIntroGenerate() {
+  const team = document.getElementById("team-intro-team").value;
+  if (!team) {
+    setComposeFeedback("Elige un equipo.", true);
+    return;
+  }
+  const league = document.getElementById("team-intro-league").value;
+  const lineup = document
+    .getElementById("team-intro-lineup")
+    .value.split(/[,\n]/)
+    .map((h) => h.trim())
+    .filter(Boolean);
+  setComposeFeedback("Preparando el hilo del equipo...", false);
+  const result = await fillComposeFromGenerate(
+    "/api/generate/team-intro",
+    { team, league, lineup },
+    "Hilo generado: revisa cada parte antes de publicar."
+  );
+  if (result && result.warnings && result.warnings.length) {
+    result.warnings.forEach((w) => toast(w, "info"));
+  }
 }
 
 async function handleResultsGenerate() {
@@ -1541,6 +1588,7 @@ async function fillComposeFromGenerate(endpoint, payload, successMessage) {
     if (result.card) autoAttachImage(imagePicker, { card: result.card });
     renderThread(result.thread || []);
     setComposeFeedback(successMessage, false);
+    return result;
   } catch (e) {
     setComposeFeedback(e.message, true);
   } finally {

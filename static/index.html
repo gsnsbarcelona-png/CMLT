@@ -57,6 +57,7 @@
           <span class="mode-group-title">Contenido</span>
           <div class="mode-chips">
           <label class="mode-chip"><input type="radio" name="mode" value="anniversary" /><span class="chip-ico" aria-hidden="true">🎂</span><span class="chip-txt">Efeméride</span></label>
+          <label class="mode-chip"><input type="radio" name="mode" value="team-intro" /><span class="chip-ico" aria-hidden="true">👥</span><span class="chip-txt">Conoce al equipo</span></label>
           </div>
         </div>
       </div>
@@ -174,6 +175,24 @@
         <p class="hint">Top 3 real de gol.gg del split actual, en 2 variantes.</p>
         <details class="hint-more"><summary aria-label="Más información">?</summary><p>Calcula el top 3 real de gol.gg para el split actual (nunca a mano) -- si hay menos de 3 con datos suficientes, lo dice en vez de inventar posiciones. Las categorías de jugador no muestran equipo (gol.gg no lo expone en esa tabla). Genera 2 variantes: foco en el líder y top 3 resumido. Guarda solo las que quieras con el botón "Guardar" de cada tarjeta.</p></details>
         <div id="top-ranking-results" class="list"></div>
+      </div>
+
+      <div id="mode-team-intro" class="mode-panel" hidden>
+        <label>Liga
+          <select id="team-intro-league">
+            <option value="les" selected>LES</option>
+            <option value="lec">LEC</option>
+          </select>
+        </label>
+        <label>Equipo
+          <select id="team-intro-team"><option value="">Cargando equipos...</option></select>
+        </label>
+        <label>Plantilla confirmada (opcional)
+          <input type="text" id="team-intro-lineup" placeholder="ej: Kozi, Shift, Wolorz, ANDARIEL, Enoch" />
+        </label>
+        <button id="team-intro-generate-btn">Generar hilo del equipo</button>
+        <p class="hint">Hilo para presentar la plantilla: top, jungla, mid, ADC, support y staff técnico.</p>
+        <details class="hint-more"><summary aria-label="Más información">?</summary><p>La plantilla sale de la API oficial de LoL Esports; si aún no está actualizada cuando se anuncia el equipo, escribe los nicks en «Plantilla confirmada». País, edad, trayectoria, títulos y staff salen de Leaguepedia (wiki comunitaria, datos CC BY-SA). Lo que no está verificado no aparece: revisa cada parte antes de publicar.</p></details>
       </div>
 
       <div id="mode-anniversary" class="mode-panel" hidden>

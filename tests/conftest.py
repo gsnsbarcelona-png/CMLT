@@ -68,6 +68,14 @@ def _clear_ranked_cache():
 
 
 @pytest.fixture(autouse=True)
+def _clear_leaguepedia_cache():
+    from app.services import leaguepedia
+
+    leaguepedia._cache.clear()
+    yield
+
+
+@pytest.fixture(autouse=True)
 def _clear_logo_cache():
     """Cache de bytes de escudos: sin limpiar, tests que mockean la misma URL
     con respuestas distintas se pisarian."""

@@ -12,6 +12,7 @@ from app.routers.generate import (
     league_comparison,
     results,
     stats,
+    team_intro,
     top_ranking,
     weekly_pack,
 )
@@ -25,3 +26,4 @@ router.include_router(anniversary.router)
 router.include_router(league_comparison.router)
 router.include_router(top_ranking.router)
 router.include_router(weekly_pack.router)
+router.include_router(team_intro.router)

@@ -98,6 +98,32 @@ class RosterPlayer:
     role: str
 
 
+LEAGUE_NAMES = {"les": "LES", "lec": "LEC"}
+
+
+def list_league_teams(league_slug: str = "les") -> list[str]:
+    """Equipos activos de una liga segun getTeams (para el selector)."""
+    league = LEAGUE_NAMES.get(league_slug, "LES")
+    return sorted(
+        t["name"]
+        for t in _fetch_all_teams()
+        if (t.get("homeLeague") or {}).get("name") == league and t.get("name") and t.get("status") != "archived"
+    )
+
+
+def find_team(team_name: str, league_slug: str = "les") -> dict:
+    """Equipo crudo de getTeams (nombre, code, image, players) de esa liga."""
+    league = LEAGUE_NAMES.get(league_slug, "LES")
+    wanted = normalize_team_name(team_name)
+    for team in _fetch_all_teams():
+        if (team.get("homeLeague") or {}).get("name") != league:
+            continue
+        candidates = {normalize_team_name(team.get("name") or ""), normalize_team_name(team.get("code") or "")}
+        if any(c and (wanted in c or c in wanted) for c in candidates):
+            return team
+    raise TeamRosterNotFoundError(f"No encontramos el equipo '{team_name}' en la {league}.")
+
+
 def _find_les_team(team_name: str) -> dict:
     wanted = normalize_team_name(team_name)
     for team in _fetch_all_teams():
