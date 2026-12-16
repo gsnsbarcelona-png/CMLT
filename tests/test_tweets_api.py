@@ -152,3 +152,67 @@ def test_publish_unexpected_error_marks_failed(client, mocker):
 
     stored = client.get("/api/tweets").json()
     assert [t["status"] for t in stored if t["id"] == tweet["id"]] == ["failed"]
+
+
+def test_publish_thread_chains_each_part_as_reply(client, mocker):
+    ids = iter(["100", "101", "102"])
+    publish_mock = mocker.patch("app.routers.tweets.publish_tweet", side_effect=lambda *a, **k: next(ids))
+
+    res = client.post("/api/tweets/thread", json={"parts": ["uno", "dos", "tres"], "source": "results"})
+
+    assert res.status_code == 201
+    body = res.json()
+    assert body["published"] == 3 and body["error"] is None
+    assert [t["tweet_id"] for t in body["tweets"]] == ["100", "101", "102"]
+    calls = publish_mock.call_args_list
+    assert "in_reply_to" not in calls[0].kwargs
+    assert calls[1].kwargs["in_reply_to"] == "100"
+    assert calls[2].kwargs["in_reply_to"] == "101"
+    assert body["tweets"][1]["reply_to"] == body["tweets"][0]["id"]
+
+
+def test_publish_thread_stops_at_failure_and_resumes_in_order(client, mocker):
+    from app.services.x_service import XPublishError
+
+    outcomes = iter(["100", XPublishError("límite"), "102", "103"])
+
+    def fake(*args, **kwargs):
+        value = next(outcomes)
+        if isinstance(value, Exception):
+            raise value
+        return value
+
+    publish_mock = mocker.patch("app.routers.tweets.publish_tweet", side_effect=fake)
+    body = client.post("/api/tweets/thread", json={"parts": ["uno", "dos", "tres"]}).json()
+
+    assert body["published"] == 1 and "parte 2" in body["error"]
+    statuses = [t["status"] for t in body["tweets"]]
+    assert statuses == ["published", "failed", "draft"]
+    third_id = body["tweets"][2]["id"]
+    # La tercera no se puede publicar hasta que salga la segunda.
+    assert client.post(f"/api/tweets/{third_id}/publish").status_code == 409
+
+    second = client.post(f"/api/tweets/{body['tweets'][1]['id']}/publish").json()
+    assert second["status"] == "published"
+    third = client.post(f"/api/tweets/{third_id}/publish").json()
+    assert third["status"] == "published"
+    assert publish_mock.call_args_list[-1].kwargs["in_reply_to"] == "102"
+
+
+def test_publish_thread_validates_parts(client):
+    assert client.post("/api/tweets/thread", json={"parts": ["solo una"]}).status_code == 422
+    assert client.post("/api/tweets/thread", json={"parts": ["ok", "x" * 281]}).status_code == 400
+    assert client.post("/api/tweets/thread", json={"parts": ["ok", "  "]}).status_code == 400
+
+
+def test_x_service_passes_reply_id(mocker, monkeypatch):
+    from types import SimpleNamespace
+
+    from app.config import settings
+    from app.services import x_service
+
+    for key in ("x_api_key", "x_api_secret", "x_access_token", "x_access_token_secret"):
+        monkeypatch.setattr(settings, key, "k")
+    create = mocker.patch("tweepy.Client.create_tweet", return_value=SimpleNamespace(data={"id": "9"}))
+    assert x_service.publish_tweet("hola", in_reply_to="5") == "9"
+    assert create.call_args.kwargs["in_reply_to_tweet_id"] == "5"

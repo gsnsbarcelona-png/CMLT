@@ -1136,9 +1136,16 @@ async function handleWeeklyPack() {
         <button type="button" class="thread-open-x-btn">Abrir en X</button>
       </div>`
         )
-        .join("");
+        .join("") +
+      `<div class="card-actions"><button type="button" class="thread-publish-btn primary">Publicar hilo en X</button></div>`;
     card.appendChild(thread);
     const areas = thread.querySelectorAll(".thread-part");
+    bindPublishThreadButton(
+      thread.querySelector(".thread-publish-btn"),
+      () => Array.from(areas).map((a) => a.value),
+      item.kind || "weekly-pack",
+      () => card.dataset.imageUrl
+    );
     thread
       .querySelectorAll(".thread-save-btn")
       .forEach((b, i) => bindSaveButton(b, () => areas[i].value, item.kind || "weekly-pack"));
@@ -1541,6 +1548,57 @@ async function fillComposeFromGenerate(endpoint, payload, successMessage) {
   }
 }
 
+// Publicar un hilo en X: todas las partes encadenadas (cada una responde a la
+// anterior). Si una falla, el boton pasa a "Continuar hilo" y retoma desde esa
+// parte, sin volver a publicar las que ya salieron.
+function bindPublishThreadButton(button, getParts, source, getImageUrl) {
+  let pending = null; // ids (en orden) que faltan por publicar tras un fallo
+  let done = false;
+  const label = button.textContent;
+  button.addEventListener("click", async () => {
+    await withBusy([button], async () => {
+      try {
+        if (!pending) {
+          const parts = getParts().map((p) => p.trim());
+          if (parts.some((p) => !p)) throw new Error("Hay partes del hilo vacías.");
+          const over = parts.findIndex((p) => countChars(p) > TWEET_CHAR_LIMIT);
+          if (over >= 0) throw new Error(`La parte ${over + 1} supera los ${TWEET_CHAR_LIMIT} caracteres.`);
+          const ok = await confirmDialog(
+            `¿Publicar el hilo de ${parts.length} tweets en X? Se publican encadenados y es irreversible.`
+          );
+          if (!ok) return;
+          const res = await api("/api/tweets/thread", {
+            method: "POST",
+            body: JSON.stringify({ parts, source, image_url: getImageUrl ? getImageUrl() || null : null }),
+          });
+          if (!res.error) {
+            toast(`Hilo publicado (${res.published} tweets).`, "success");
+            done = true;
+            return;
+          }
+          pending = res.tweets.filter((t) => t.status !== "published").map((t) => t.id);
+          throw new Error(`${res.error}. Pulsa "Continuar hilo" para seguir desde ahí.`);
+        }
+        while (pending.length) {
+          const published = await api(`/api/tweets/${pending[0]}/publish`, { method: "POST" });
+          if (published.status !== "published") {
+            throw new Error(`No se pudo publicar: ${published.error_message}`);
+          }
+          pending.shift();
+        }
+        pending = null;
+        toast("Hilo completado.", "success");
+        done = true;
+      } catch (e) {
+        toast(e.message, "error");
+      }
+    });
+    // withBusy reactiva el boton al terminar: un hilo ya publicado no se repite.
+    button.textContent = done ? "Hilo publicado" : pending ? "Continuar hilo" : label;
+    button.disabled = done;
+  });
+}
+
 // Hilo (Resultados cuando no caben en un tweet): una tarjeta por parte con
 // Guardar / Copiar / Abrir en X, y "Copiar todo el hilo".
 function renderThread(parts) {
@@ -1570,13 +1628,23 @@ function renderThread(parts) {
     </div>`
       )
       .join("") +
-    `<div class="card-actions"><button type="button" id="thread-copy-all-btn">Copiar todo el hilo</button></div>`;
+    `<div class="card-actions">
+      <button type="button" id="thread-copy-all-btn">Copiar todo el hilo</button>
+      <button type="button" id="thread-publish-btn" class="primary">Publicar hilo en X</button>
+    </div>`;
   host.querySelectorAll(".thread-card").forEach((card) => {
     const getText = () => card.querySelector(".thread-part").value;
     bindSaveButton(card.querySelector(".thread-save-btn"), getText, "results");
     bindCopyButton(card.querySelector(".thread-copy-btn"), getText);
     bindOpenXButton(card.querySelector(".thread-open-x-btn"), getText);
   });
+  const mode = document.querySelector('input[name="mode"]:checked')?.value || "manual";
+  bindPublishThreadButton(
+    host.querySelector("#thread-publish-btn"),
+    () => Array.from(host.querySelectorAll(".thread-part")).map((t) => t.value),
+    mode,
+    () => document.getElementById("image-picker").dataset.imageUrl
+  );
   bindCopyButton(host.querySelector("#thread-copy-all-btn"), () =>
     Array.from(host.querySelectorAll(".thread-part"))
       .map((t) => t.value)

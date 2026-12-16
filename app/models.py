@@ -20,6 +20,9 @@ class Tweet(SQLModel, table=True):
     tweet_id: Optional[str] = None
     error_message: Optional[str] = None
     image_url: Optional[str] = None  # ruta propia ("/data/images/...") o URL externa (escudo de lolesports.com)
+    # Hilo: id (de esta tabla) de la parte anterior. Al publicar, el tweet se
+    # manda como respuesta al tweet de X de esa parte, asi quedan encadenados.
+    reply_to: Optional[int] = None
 
 
 class StoredImage(SQLModel, table=True):
