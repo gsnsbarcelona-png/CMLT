@@ -20,6 +20,7 @@
   --badge-fail-bg: #fee2e2;
   --ok-text: #15803d;
   --warn-text: #b45309;
+  --badge-draft-text: #4b5563;
   --skeleton-a: #e9eaec;
   --skeleton-b: #f5f5f6;
   --tabbar-h: 58px;
@@ -49,6 +50,7 @@
     --badge-fail-bg: #442020;
     --ok-text: #4ade80;
     --warn-text: #fbbf24;
+    --badge-draft-text: #8b97a3;
     --skeleton-a: #26303a;
     --skeleton-b: #313d49;
     color-scheme: dark;
@@ -77,6 +79,7 @@
   --badge-fail-bg: #442020;
   --ok-text: #4ade80;
   --warn-text: #fbbf24;
+  --badge-draft-text: #8b97a3;
   --skeleton-a: #26303a;
   --skeleton-b: #313d49;
   color-scheme: dark;
@@ -241,11 +244,11 @@ input[type="text"], textarea, select {
 .char-counter {
   text-align: right;
   font-size: 12px;
-  color: var(--green);
+  color: var(--ok-text);
   margin-bottom: 16px;
 }
 
-.char-counter.warn { color: var(--yellow); }
+.char-counter.warn { color: var(--warn-text); }
 .char-counter.over { color: var(--red); font-weight: 600; }
 
 .char-counter-row {
@@ -288,7 +291,7 @@ button:disabled { opacity: 0.5; cursor: not-allowed; }
 
 .feedback { margin-top: 12px; font-size: 13px; }
 .feedback.error { color: var(--red); }
-.feedback.success { color: var(--green); }
+.feedback.success { color: var(--ok-text); }
 
 .list { display: flex; flex-direction: column; gap: 12px; }
 
@@ -309,8 +312,9 @@ button:disabled { opacity: 0.5; cursor: not-allowed; }
   text-transform: uppercase;
 }
 
-.badge-draft { background: var(--badge-draft-bg); color: var(--gray); }
-.badge-published { background: var(--badge-pub-bg); color: var(--green); }
+/* Texto con contraste AA (4.5:1) sobre el fondo de cada badge, en claro y oscuro */
+.badge-draft { background: var(--badge-draft-bg); color: var(--badge-draft-text); }
+.badge-published { background: var(--badge-pub-bg); color: var(--ok-text); }
 .badge-failed { background: var(--badge-fail-bg); color: var(--red); }
 
 .card-content { white-space: pre-wrap; font-size: 14px; margin-bottom: 8px; }
@@ -420,7 +424,15 @@ input[type="password"] {
   }
   .action-bar button { flex: 1 1 0; padding: 11px 6px; font-size: 13px; }
   #single-compose-area { padding-bottom: 64px; }
-  .toast-container { bottom: calc(var(--tabbar-h) + 80px + env(safe-area-inset-bottom)); }
+  /* "body" sube la especificidad: la regla base de .toast-container va
+     despues en el archivo y si no ganaba ella (toasts sobre las pestanas). */
+  body .toast-container { bottom: calc(var(--tabbar-h) + 80px + env(safe-area-inset-bottom)); }
+  /* Hueco para la barra de acciones fija: si no, tapa Descargar/Restaurar. */
+  .app-version { padding-bottom: 88px; }
+  /* Objetivos tactiles de al menos ~44 px */
+  .app-version .backup-row button, .theme-btn { min-height: 44px; min-width: 44px; }
+  .image-upload-label { display: inline-flex; align-items: center; min-height: 44px; }
+  input[type="checkbox"], input[type="radio"] { width: 20px; height: 20px; }
   .rivalry-row { flex-direction: column; }
   .actions { flex-direction: column; }
   .actions button { width: 100%; }
@@ -454,6 +466,7 @@ input[type="password"] {
   cursor: pointer;
 }
 .toast-error { background: #b91c1c; }
+.toast-success { background: #15803d; }
 
 .confirm-dialog {
   border: 1px solid var(--border);

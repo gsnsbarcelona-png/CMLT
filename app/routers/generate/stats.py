@@ -29,6 +29,7 @@ from app.services.golgg_service import (
 )
 from app.services.image_service import (
     ImageComposeError,
+    branding_version,
     compose_branded_image,
     compose_vs_image,
     deterministic_image_name,
@@ -162,7 +163,7 @@ def get_branded_image(team_a: str | None = None, team_b: str | None = None) -> d
         used_names.append(name)
         team_logo_bytes_list.append(data)
 
-    filename = deterministic_image_name("branded2", *used_urls, *used_names)
+    filename = deterministic_image_name("branded2", branding_version(), *used_urls, *used_names)
     if image_store.exists(filename):
         return {"image_url": image_store.url_for(filename)}
 

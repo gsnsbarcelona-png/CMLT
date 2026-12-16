@@ -160,3 +160,13 @@ def test_results_endpoint_few_matches_has_empty_thread(client, mocker):
     mocker.patch("app.routers.generate.results.fetch_latest_results", return_value=_many_results(2))
     body = client.post("/api/generate/results", json={"leagues": ["les"]}).json()
     assert body["thread"] == [] and body["within_limit"] is True
+
+
+def test_results_thread_uses_same_header_wording_in_every_part(monkeypatch):
+    from app.services import phrasing
+
+    monkeypatch.setattr(phrasing, "VARIETY_ENABLED", True)
+    phrasing.reset_recent()
+    thread = lolesports_service.format_results_thread(_many_results(14), ["les"])
+    first_words = {t.split("\n", 1)[0].split(" (")[0] for t in thread}
+    assert len(thread) >= 2 and len(first_words) == 1

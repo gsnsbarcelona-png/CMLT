@@ -395,3 +395,40 @@ def test_get_les_team_logo_url_returns_none_on_network_error(mocker):
     # best-effort: nunca levanta, solo devuelve None (es una sugerencia, no
     # debe romper la generacion/publicacion del tweet).
     assert get_les_team_logo_url("UCAM Esports") is None
+
+
+def test_final_four_labels_use_whole_bracket_not_just_upcoming(mocker):
+    # Cruce 1 ya jugado y gran final fuera del horizonte de 7 dias: el cruce
+    # que queda por jugar es el 2, no la "GRAN FINAL" ni el "Cruce 1".
+    events = [
+        _match_event("completed", NOW - timedelta(days=1), block="Final"),
+        _match_event("unstarted", NOW + timedelta(days=2), block="Final"),
+        _match_event("unstarted", NOW + timedelta(days=12), block="Final"),
+    ]
+    mocker.patch("app.services.lolesports_service.httpx.get", return_value=_events_response(events))
+
+    matches = fetch_upcoming_matches(["les"], now=NOW)
+
+    assert [m.block_name for m in matches] == ["Final Four - Cruce 2"]
+
+
+def test_long_schedule_is_trimmed_and_threaded(client, mocker):
+    from app.services import char_count
+
+    events = [
+        _match_event("unstarted", NOW + timedelta(days=1 + i // 4, hours=i), block="Semana 7",
+                     team1=(f"Equipo {i}", f"EQ{i}"), team2=(f"Rival {i}", f"RV{i}"))
+        for i in range(10)
+    ]
+    mocker.patch("app.services.lolesports_service.httpx.get", return_value=_events_response(events))
+    mocker.patch("app.routers.generate.calendar.fetch_upcoming_matches",
+                 side_effect=lambda leagues: fetch_upcoming_matches(leagues, now=NOW))
+
+    body = client.post("/api/generate/calendar", json={"leagues": ["les"]}).json()
+
+    assert body["within_limit"] is True
+    assert "partidos más" in body["content"]
+    assert len(body["thread"]) >= 2
+    assert all(char_count.count_chars(part) <= 280 for part in body["thread"])
+    joined = "\n".join(body["thread"])
+    assert all(f"EQ{i}" in joined for i in range(10))

@@ -104,6 +104,18 @@ def deterministic_image_name(kind: str, *parts: str) -> str:
     return hashlib.sha1(raw.encode("utf-8")).hexdigest()[:32] + ".png"
 
 
+def branding_version() -> str:
+    """Huella del fondo y logo de marca (mtime): entra en el nombre de las
+    imagenes de marca para que al cambiar el branding no se sirva la vieja."""
+    parts = []
+    for path in (BRANDING_BACKGROUND_PATH, BRANDING_LOGO_PATH):
+        try:
+            parts.append(str(path.stat().st_mtime_ns))
+        except OSError:
+            parts.append("-")
+    return ":".join(parts)
+
+
 # --- Imagenes de marca: se cargan una vez (por ruta y mtime) ----------------
 _branding_cache: dict[tuple[str, int], Image.Image] = {}
 _branding_lock = threading.Lock()
