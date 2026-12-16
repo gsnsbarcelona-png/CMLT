@@ -252,11 +252,26 @@ function bindCopyButton(button, getText) {
 // Boton "Abrir en X": abre el compositor de X (web intent) con el texto ya
 // escrito, en la cuenta que este activa en ese navegador/app -- no usa la API
 // ni las credenciales del servidor. Limitacion: el intent no admite imagenes.
-function bindOpenXButton(button, getText, getImageUrl) {
+// id de X a partir del enlace de un tweet ("https://x.com/u/status/123?s=46")
+// o del id tal cual. "" si no se reconoce.
+function tweetIdFromLink(value) {
+  const text = (value || "").trim();
+  const match = text.match(/\/status(?:es)?\/(\d{1,25})/) || text.match(/^(\d{1,25})$/);
+  return match ? match[1] : "";
+}
+
+// getReplyTo (opcional): devuelve el id de X al que responder (hilos abiertos
+// parte por parte), o null si falta y ya se ha avisado al usuario.
+function bindOpenXButton(button, getText, getImageUrl, getReplyTo) {
   button.addEventListener("click", async () => {
     const text = getText();
     if (!text || !text.trim()) return;
-    const intent = `https://x.com/intent/post?text=${encodeURIComponent(text)}`;
+    let intent = `https://x.com/intent/post?text=${encodeURIComponent(text)}`;
+    if (getReplyTo) {
+      const replyTo = getReplyTo();
+      if (!replyTo) return;
+      intent += `&in_reply_to=${encodeURIComponent(replyTo)}`;
+    }
     const imageUrl = getImageUrl ? getImageUrl() : "";
     if (!imageUrl) {
       window.open(intent, "_blank", "noopener");
@@ -1670,17 +1685,23 @@ function renderThread(parts) {
     return;
   }
   host.innerHTML =
-    `<div class="card-meta">Hilo de ${parts.length} tweets</div>` +
+    `<div class="card-meta">Hilo de ${parts.length} tweets</div>
+    <p class="hint thread-steps-hint">Para revisarlo en X antes de publicar: abre la parte 1 con «Abrir en X» y publícala; copia su enlace (Compartir → Copiar enlace) y pégalo en la parte 2, que se abrirá ya como respuesta. Repite hasta la última.</p>` +
     parts
       .map(
         (part, i) => `
     <div class="card thread-card">
       <div class="card-meta">${i + 1}/${parts.length}</div>
       <textarea class="card-edit thread-part" rows="4" aria-label="Parte ${i + 1} del hilo (editable)">${escapeHtml(part)}</textarea>
+      ${
+        i > 0
+          ? `<input type="url" inputmode="url" class="thread-reply-link" placeholder="Enlace de la parte ${i} ya publicada en X" aria-label="Enlace de la parte ${i} ya publicada en X" />`
+          : ""
+      }
       <div class="card-actions">
         <button type="button" class="thread-save-btn">Guardar</button>
         <button type="button" class="thread-copy-btn">Copiar</button>
-        <button type="button" class="thread-open-x-btn">Abrir en X</button>
+        <button type="button" class="thread-open-x-btn">${i > 0 ? "Abrir en X como respuesta" : "Abrir en X"}</button>
       </div>
     </div>`
       )
@@ -1689,18 +1710,31 @@ function renderThread(parts) {
       <button type="button" id="thread-copy-all-btn">Copiar todo el hilo</button>
       <button type="button" id="thread-publish-btn" class="primary">Publicar hilo en X</button>
     </div>`;
-  host.querySelectorAll(".thread-card").forEach((card) => {
-    const getText = () => card.querySelector(".thread-part").value;
-    bindSaveButton(card.querySelector(".thread-save-btn"), getText, "results");
-    bindCopyButton(card.querySelector(".thread-copy-btn"), getText);
-    bindOpenXButton(card.querySelector(".thread-open-x-btn"), getText);
-  });
+  const composeImage = () => document.getElementById("image-picker").dataset.imageUrl;
   const mode = document.querySelector('input[name="mode"]:checked')?.value || "manual";
+  host.querySelectorAll(".thread-card").forEach((card, i) => {
+    const getText = () => card.querySelector(".thread-part").value;
+    bindSaveButton(card.querySelector(".thread-save-btn"), getText, mode);
+    bindCopyButton(card.querySelector(".thread-copy-btn"), getText);
+    const linkInput = card.querySelector(".thread-reply-link");
+    const getReplyTo = linkInput
+      ? () => {
+          const id = tweetIdFromLink(linkInput.value);
+          if (!id) {
+            toast(`Pega antes el enlace de la parte ${i} ya publicada en X.`, "error");
+            linkInput.focus();
+          }
+          return id || null;
+        }
+      : undefined;
+    // La imagen del hilo va solo en la primera parte, como al publicar.
+    bindOpenXButton(card.querySelector(".thread-open-x-btn"), getText, i === 0 ? composeImage : null, getReplyTo);
+  });
   bindPublishThreadButton(
     host.querySelector("#thread-publish-btn"),
     () => Array.from(host.querySelectorAll(".thread-part")).map((t) => t.value),
     mode,
-    () => document.getElementById("image-picker").dataset.imageUrl
+    composeImage
   );
   bindCopyButton(host.querySelector("#thread-copy-all-btn"), () =>
     Array.from(host.querySelectorAll(".thread-part"))
