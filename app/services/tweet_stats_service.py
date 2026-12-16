@@ -34,6 +34,7 @@ SOURCE_LABELS = {
     "lec-compare": "Cruce LEC",
     "anniversary": "Efeméride",
     "team-intro": "Conoce al equipo",
+    "x-import": "Fuera de la app (CSV)",
 }
 
 
@@ -138,7 +139,7 @@ def summary(session: Session, days: int = 30, now: datetime | None = None) -> di
         "totals": {**totals, "engagements": engagements, "engagement_rate": _rate(engagements, totals["impressions"])},
         "by_source": _grouped(posts, lambda t: t.source, lambda k: SOURCE_LABELS.get(k, k), by_avg),
         "by_hour": _grouped(
-            [t for t in posts if t.published_at],
+            [t for t in posts if t.published_at and not t.time_unknown],
             lambda t: madrid(t).hour,
             lambda h: f"{int(h):02d}:00",
             lambda row: int(row["key"]),

@@ -267,7 +267,11 @@
           <option value="90">90 días</option>
         </select>
         <button id="stats-refresh-btn" type="button">Actualizar desde X</button>
+        <button id="stats-import-btn" type="button">Importar CSV de X</button>
+        <input id="stats-import-file" type="file" accept=".csv,text/csv" hidden />
+        <label class="checkbox-inline"><input type="checkbox" id="stats-import-external" checked /> Incluir tweets publicados fuera de la app</label>
       </div>
+      <details class="advanced stats-import-help"><summary>¿Cómo saco el CSV de X?</summary><p>En X: Más → Premium/Creator Studio → Analytics (o analytics.x.com) → Contenido/Posts → Exportar datos, y elige por post. Sube aquí el .csv tal cual. Es gratis y no gasta lecturas de la API. Actualiza las métricas de los tweets publicados desde la app y, si marcas la casilla, añade también los publicados a mano para que cuenten en las estadísticas (no salen en el Historial). Las respuestas a otras cuentas se omiten.</p></details>
       <p class="hint">Las métricas se leen de X solo al pulsar «Actualizar» (cada lectura cuenta para el límite de tu plan) y como mucho una vez por hora y tweet. Por formato y por hora cuenta cada publicación una vez: un hilo vale por su primera parte.</p>
       <div id="stats-content"></div>
     </section>

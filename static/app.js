@@ -935,6 +935,12 @@ function initCompose() {
   document.getElementById("team-intro-league").addEventListener("change", () => loadTeamIntroTeams(true));
   document.getElementById("stats-refresh-btn").addEventListener("click", refreshStats);
   document.getElementById("stats-days").addEventListener("change", loadStats);
+  document.getElementById("stats-import-btn").addEventListener("click", () => document.getElementById("stats-import-file").click());
+  document.getElementById("stats-import-file").addEventListener("change", (e) => {
+    const file = e.target.files[0];
+    e.target.value = "";
+    if (file) importStatsCsv(file);
+  });
   document.getElementById("match-day-generate-btn").addEventListener("click", handleMatchDayPack);
   document.getElementById("weekly-pack-generate-btn").addEventListener("click", handleWeeklyPack);
   document.getElementById("weekly-pack-save-all-btn").addEventListener("click", handleWeeklyPackSaveAll);
@@ -1894,7 +1900,8 @@ async function loadHistory() {
       api("/api/tweets?status=published"),
       api("/api/tweets?status=failed"),
     ]);
-    const items = [...published, ...failed].sort((a, b) => new Date(b.created_at) - new Date(a.created_at));
+    // Los importados del CSV de X (publicados fuera de la app) solo cuentan en Stats.
+    const items = [...published.filter((t) => t.source !== "x-import"), ...failed].sort((a, b) => new Date(b.created_at) - new Date(a.created_at));
     if (!items.length) {
       container.innerHTML = '<div class="empty-state">Todavía no hay tweets publicados ni fallidos.</div>';
       return;
@@ -1994,6 +2001,29 @@ async function refreshStats() {
   }
 }
 
+async function importStatsCsv(file) {
+  const btn = document.getElementById("stats-import-btn");
+  const form = new FormData();
+  form.append("file", file);
+  form.append("include_external", document.getElementById("stats-import-external").checked ? "true" : "false");
+  btn.disabled = true;
+  try {
+    const r = await api("/api/stats/import-csv", { method: "POST", body: form });
+    const parts = [`${r.updated} de la app actualizados`];
+    if (r.added) parts.push(`${r.added} de fuera añadidos`);
+    if (r.external_updated) parts.push(`${r.external_updated} de fuera actualizados`);
+    if (r.skipped_external) parts.push(`${r.skipped_external} de fuera sin importar`);
+    if (r.skipped_replies) parts.push(`${r.skipped_replies} respuestas omitidas`);
+    if (r.skipped_invalid) parts.push(`${r.skipped_invalid} filas sin datos válidos`);
+    toast(`CSV importado (${r.rows} filas): ${parts.join(", ")}.`, "success");
+    await loadStats();
+  } catch (e) {
+    toast(e.message, "error");
+  } finally {
+    btn.disabled = false;
+  }
+}
+
 function statsTableHtml(title, firstCol, rows) {
   if (!rows.length) return "";
   const best = Math.max(...rows.map((r) => r.avg_impressions));
@@ -2016,7 +2046,7 @@ function statsHtml(data) {
     return '<div class="empty-state">No hay tweets publicados desde la app en este periodo.</div>';
   }
   if (!data.measured) {
-    return `<div class="empty-state">Hay ${fmtNum(data.published)} tweets publicados, pero todavía sin métricas. Pulsa «Actualizar desde X».</div>`;
+    return `<div class="empty-state">Hay ${fmtNum(data.published)} tweets publicados, pero todavía sin métricas. Pulsa «Actualizar desde X» o importa el CSV de X.</div>`;
   }
   const t = data.totals;
   const kpis = [

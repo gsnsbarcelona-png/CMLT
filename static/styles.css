@@ -526,3 +526,4 @@ input[type="password"] {
   .stats-table th, .stats-table td { padding: 6px; }
   .stats-bar { display: none; }
 }
+.stats-import-help p { margin: 0; font-size: 13px; color: var(--muted); }
