@@ -16,7 +16,7 @@ from app.auth import router as auth_router
 from app import db
 from app.config import settings
 from app.db import engine, init_db
-from app.routers import backup, generate, images, suggestions, tweets
+from app.routers import backup, generate, images, stats, suggestions, tweets
 from app.services import image_store
 from app.version import current_commit
 from app.version import router as version_router
@@ -91,6 +91,7 @@ app.include_router(generate.router)
 app.include_router(images.router)
 app.include_router(backup.router)
 app.include_router(suggestions.router)
+app.include_router(stats.router)
 
 
 @app.get("/api/health")

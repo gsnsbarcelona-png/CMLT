@@ -756,6 +756,7 @@ function switchTab(name) {
   document.querySelectorAll(".tab-panel").forEach((p) => p.classList.toggle("active", p.id === `tab-${name}`));
   if (name === "drafts") loadDrafts();
   if (name === "history") loadHistory();
+  if (name === "stats") loadStats();
   if (name === "compose") refreshSuggestions();
 }
 
@@ -932,6 +933,8 @@ function initCompose() {
   document.getElementById("results-generate-btn").addEventListener("click", handleResultsGenerate);
   document.getElementById("team-intro-generate-btn").addEventListener("click", handleTeamIntroGenerate);
   document.getElementById("team-intro-league").addEventListener("change", () => loadTeamIntroTeams(true));
+  document.getElementById("stats-refresh-btn").addEventListener("click", refreshStats);
+  document.getElementById("stats-days").addEventListener("change", loadStats);
   document.getElementById("match-day-generate-btn").addEventListener("click", handleMatchDayPack);
   document.getElementById("weekly-pack-generate-btn").addEventListener("click", handleWeeklyPack);
   document.getElementById("weekly-pack-save-all-btn").addEventListener("click", handleWeeklyPackSaveAll);
@@ -1946,6 +1949,105 @@ function bindHistoryCopyButtons(items) {
     const btn = document.querySelector(`#history-list .copy-history-btn[data-id="${tweet.id}"]`);
     if (btn) bindCopyButton(btn, () => tweet.content);
   });
+}
+
+// ---------- Stats ----------
+const numberFmt = new Intl.NumberFormat("es-ES");
+
+function fmtNum(value) {
+  return value === null || value === undefined ? "–" : numberFmt.format(value);
+}
+
+function fmtRate(value) {
+  return value === null || value === undefined ? "–" : `${String(value).replace(".", ",")} %`;
+}
+
+function statsDays() {
+  return document.getElementById("stats-days").value || "30";
+}
+
+async function loadStats() {
+  const container = document.getElementById("stats-content");
+  container.innerHTML = skeletonHtml("Cargando...", 2);
+  try {
+    const data = await api(`/api/stats/summary?days=${encodeURIComponent(statsDays())}`);
+    container.innerHTML = statsHtml(data);
+  } catch (e) {
+    container.innerHTML = `<div class="empty-state">Error cargando estadísticas: ${escapeHtml(e.message)}</div>`;
+  }
+}
+
+async function refreshStats() {
+  const btn = document.getElementById("stats-refresh-btn");
+  btn.disabled = true;
+  try {
+    const r = await api(`/api/stats/refresh?days=${encodeURIComponent(statsDays())}`, { method: "POST" });
+    let msg = `Métricas actualizadas: ${r.updated} tweets.`;
+    if (r.skipped_recent) msg += ` ${r.skipped_recent} ya estaban al día (menos de 1 h).`;
+    if (r.missing) msg += ` ${r.missing} no aparecen en X (¿borrados?).`;
+    toast(msg, "success");
+    await loadStats();
+  } catch (e) {
+    toast(e.message, "error");
+  } finally {
+    btn.disabled = false;
+  }
+}
+
+function statsTableHtml(title, firstCol, rows) {
+  if (!rows.length) return "";
+  const best = Math.max(...rows.map((r) => r.avg_impressions));
+  const body = rows
+    .map((r) => {
+      const width = best ? Math.max(2, Math.round((60 * r.avg_impressions) / best)) : 0;
+      const cls = best && r.avg_impressions === best && rows.length > 1 ? ' class="stats-best"' : "";
+      return `<tr${cls}><td>${escapeHtml(r.label)}</td><td>${fmtNum(r.posts)}</td>
+        <td>${fmtNum(r.avg_impressions)}<span class="stats-bar" style="width:${width}px" aria-hidden="true"></span></td>
+        <td>${fmtNum(r.avg_engagements)}</td><td>${fmtRate(r.engagement_rate)}</td></tr>`;
+    })
+    .join("");
+  return `<div class="stats-section"><h3>${escapeHtml(title)}</h3><div class="stats-table-wrap"><table class="stats-table">
+    <thead><tr><th>${escapeHtml(firstCol)}</th><th>Posts</th><th>Impr. media</th><th>Interacc. media</th><th>Engagement</th></tr></thead>
+    <tbody>${body}</tbody></table></div></div>`;
+}
+
+function statsHtml(data) {
+  if (!data.published) {
+    return '<div class="empty-state">No hay tweets publicados desde la app en este periodo.</div>';
+  }
+  if (!data.measured) {
+    return `<div class="empty-state">Hay ${fmtNum(data.published)} tweets publicados, pero todavía sin métricas. Pulsa «Actualizar desde X».</div>`;
+  }
+  const t = data.totals;
+  const kpis = [
+    ["Impresiones", fmtNum(t.impressions)],
+    ["Interacciones", fmtNum(t.engagements)],
+    ["Engagement", fmtRate(t.engagement_rate)],
+    ["Likes", fmtNum(t.likes)],
+    ["Retweets", fmtNum(t.retweets)],
+    ["Respuestas", fmtNum(t.replies)],
+  ]
+    .map(([label, value]) => `<div class="stats-kpi"><div class="stats-kpi-value">${value}</div><div class="stats-kpi-label">${label}</div></div>`)
+    .join("");
+  const updated = data.last_updated ? `Última actualización: ${formatDate(data.last_updated)} · ` : "";
+  const top = data.top
+    .map((tw) => {
+      const link = tw.tweet_id
+        ? `<a href="https://x.com/i/web/status/${encodeURIComponent(tw.tweet_id)}" target="_blank" rel="noopener">Ver en X</a>`
+        : "";
+      return `<div class="card"><div class="card-header"><span class="card-meta">${escapeHtml(tw.source_label)} · ${tw.published_at ? formatDate(tw.published_at) : ""}</span></div>
+        <div class="card-content">${escapeHtml(tw.content)}</div>
+        <div class="card-meta">👁 ${fmtNum(tw.impressions)} · ❤️ ${fmtNum(tw.likes)} · 🔁 ${fmtNum(tw.retweets)} · 💬 ${fmtNum(tw.replies)} · 🔖 ${fmtNum(tw.bookmarks)}</div>
+        <div class="card-actions">${link}</div></div>`;
+    })
+    .join("");
+  return `
+    <p class="hint">${updated}${fmtNum(data.measured)} de ${fmtNum(data.published)} tweets con métricas.</p>
+    <div class="stats-kpis">${kpis}</div>
+    ${statsTableHtml("Por formato", "Formato", data.by_source)}
+    ${statsTableHtml("Por hora de publicación (Madrid)", "Hora", data.by_hour)}
+    ${statsTableHtml("Por día de la semana", "Día", data.by_weekday)}
+    <div class="stats-section"><h3>Mejores tweets</h3><div class="list">${top}</div></div>`;
 }
 
 // ---------- Sesion ----------
