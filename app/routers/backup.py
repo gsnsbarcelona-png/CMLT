@@ -34,6 +34,13 @@ class TweetBackup(BaseModel):
     tweet_id: str | None = Field(default=None, pattern=r"^\d{1,25}$")
     error_message: str | None = None
     image_url: str | None = None
+    impressions: int | None = Field(default=None, ge=0)
+    likes: int | None = Field(default=None, ge=0)
+    retweets: int | None = Field(default=None, ge=0)
+    replies: int | None = Field(default=None, ge=0)
+    quotes: int | None = Field(default=None, ge=0)
+    bookmarks: int | None = Field(default=None, ge=0)
+    metrics_updated_at: datetime | None = None
 
     @field_validator("status", mode="before")
     @classmethod

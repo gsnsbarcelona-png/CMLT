@@ -111,3 +111,52 @@ def publish_tweet(text: str, image_url: str | None = None, in_reply_to: str | No
         raise XPublishError("No se pudo conectar con X. Revisa tu conexión a internet.") from exc
 
     return str(response.data["id"])
+
+
+METRIC_FIELDS = {
+    "impression_count": "impressions",
+    "like_count": "likes",
+    "retweet_count": "retweets",
+    "reply_count": "replies",
+    "quote_count": "quotes",
+    "bookmark_count": "bookmarks",
+}
+MAX_IDS_PER_REQUEST = 100  # limite de GET /2/tweets
+
+
+def fetch_metrics(tweet_ids: list[str]) -> dict[str, dict[str, int]]:
+    """Lee las metricas publicas de nuestros tweets (likes, RTs, respuestas,
+    citas, guardados e impresiones) en lotes de 100 ids por peticion.
+
+    Devuelve {id_de_x: {"likes": .., "impressions": .., ...}}. Un tweet que ya
+    no existe (borrado en X) simplemente no aparece. Levanta XPublishError con
+    un mensaje en espanol si X rechaza la lectura."""
+    if not settings.x_configured:
+        raise XNotConfiguredError(
+            "Faltan configurar las credenciales de X (X_API_KEY, X_API_SECRET, "
+            "X_ACCESS_TOKEN, X_ACCESS_TOKEN_SECRET)."
+        )
+    client = get_x_client()
+    result: dict[str, dict[str, int]] = {}
+    for start in range(0, len(tweet_ids), MAX_IDS_PER_REQUEST):
+        batch = tweet_ids[start : start + MAX_IDS_PER_REQUEST]
+        try:
+            response = client.get_tweets(ids=batch, tweet_fields=["public_metrics"], user_auth=True)
+        except tweepy.errors.Unauthorized as exc:
+            raise XPublishError("Las credenciales de X son inválidas o expiraron.") from exc
+        except tweepy.errors.Forbidden as exc:
+            raise XPublishError(
+                "X no deja leer las métricas con este plan o esta app (sin acceso de lectura o sin créditos)."
+            ) from exc
+        except tweepy.errors.TooManyRequests as exc:
+            raise XPublishError("Límite de lecturas de X alcanzado. Prueba más tarde.") from exc
+        except tweepy.errors.TwitterServerError as exc:
+            raise XPublishError("Error del lado de X, prueba de nuevo en unos minutos.") from exc
+        except tweepy.TweepyException as exc:
+            raise XPublishError("No se pudo conectar con X para leer las métricas.") from exc
+        for tweet in response.data or []:
+            metrics = tweet.data.get("public_metrics") or {}
+            result[str(tweet["id"])] = {
+                ours: int(metrics[theirs]) for theirs, ours in METRIC_FIELDS.items() if theirs in metrics
+            }
+    return result

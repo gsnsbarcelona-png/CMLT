@@ -23,6 +23,15 @@ class Tweet(SQLModel, table=True):
     # Hilo: id (de esta tabla) de la parte anterior. Al publicar, el tweet se
     # manda como respuesta al tweet de X de esa parte, asi quedan encadenados.
     reply_to: Optional[int] = None
+    # Metricas publicas de X (GET /2/tweets public_metrics), solo en publicados.
+    # None = nunca se han leido; se actualizan a mano desde la pestana Stats.
+    impressions: Optional[int] = None
+    likes: Optional[int] = None
+    retweets: Optional[int] = None
+    replies: Optional[int] = None
+    quotes: Optional[int] = None
+    bookmarks: Optional[int] = None
+    metrics_updated_at: Optional[datetime] = None
 
 
 class StoredImage(SQLModel, table=True):
