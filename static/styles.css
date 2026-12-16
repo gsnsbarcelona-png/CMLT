@@ -527,3 +527,8 @@ input[type="password"] {
   .stats-bar { display: none; }
 }
 .stats-import-help p { margin: 0; font-size: 13px; color: var(--muted); }
+.thread-reply-link {
+  width: 100%; box-sizing: border-box; margin: 8px 0 0; padding: 8px 10px; font-size: 14px;
+  border: 1px solid var(--border); border-radius: 8px; background: var(--panel); color: var(--text);
+}
+.thread-steps-hint { margin: 4px 0 8px; }
