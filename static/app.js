@@ -1873,9 +1873,13 @@ function bindDraftCard(tweet) {
       if (published.status === "published") {
         loadDrafts();
       } else {
+        // Un fallo deja el tweet "failed" y ya no se podria editar ni volver
+        // a publicar desde aqui: se devuelve a borrador para reintentar.
+        await returnToDraft(tweet.id);
         setFeedback(`No se pudo publicar: ${published.error_message}`, true);
       }
     } catch (e) {
+      await returnToDraft(tweet.id);
       setFeedback(e.message, true);
     }
   }));
@@ -1889,6 +1893,19 @@ function bindDraftCard(tweet) {
       setFeedback(e.message, true);
     }
   }));
+}
+
+async function returnToDraft(id) {
+  try {
+    const current = await api(`/api/tweets/${id}`);
+    // Solo "failed": un "publishing" puede seguir en curso en el servidor
+    // (p. ej. se corto la red) y reabrirlo arriesgaria publicarlo dos veces.
+    if (current.status === "failed") {
+      await api(`/api/tweets/${id}/retry`, { method: "POST" });
+    }
+  } catch (e) {
+    // sin red: el tweet sigue en el Historial como fallido, con su Reintentar
+  }
 }
 
 // ---------- History ----------
@@ -1941,14 +1958,16 @@ function historyCardHtml(tweet) {
 function bindRetryButton(tweet) {
   const btn = document.querySelector(`#history-list .retry-btn[data-id="${tweet.id}"]`);
   if (!btn) return;
-  btn.addEventListener("click", async () => {
-    try {
-      await api(`/api/tweets/${tweet.id}/retry`, { method: "POST" });
-      switchTab("drafts");
-    } catch (e) {
-      toast(e.message, "error");
-    }
-  });
+  btn.addEventListener("click", () =>
+    withBusy([btn], async () => {
+      try {
+        await api(`/api/tweets/${tweet.id}/retry`, { method: "POST" });
+        switchTab("drafts");
+      } catch (e) {
+        toast(e.message, "error");
+      }
+    })
+  );
 }
 
 function bindHistoryCopyButtons(items) {
