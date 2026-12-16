@@ -54,6 +54,7 @@ def init_db() -> None:
     for column in ("impressions", "likes", "retweets", "replies", "quotes", "bookmarks"):
         _add_column_if_missing("tweet", column, "INTEGER")
     _add_column_if_missing("tweet", "metrics_updated_at", "TIMESTAMP")
+    _add_column_if_missing("tweet", "time_unknown", "BOOLEAN")
 
 
 def get_session() -> Generator[Session, None, None]:

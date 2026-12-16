@@ -32,6 +32,9 @@ class Tweet(SQLModel, table=True):
     quotes: Optional[int] = None
     bookmarks: Optional[int] = None
     metrics_updated_at: Optional[datetime] = None
+    # Importado del CSV de X con solo la fecha (sin hora): no cuenta en el
+    # analisis por hora de publicacion.
+    time_unknown: Optional[bool] = None
 
 
 class StoredImage(SQLModel, table=True):

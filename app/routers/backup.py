@@ -41,6 +41,7 @@ class TweetBackup(BaseModel):
     quotes: int | None = Field(default=None, ge=0)
     bookmarks: int | None = Field(default=None, ge=0)
     metrics_updated_at: datetime | None = None
+    time_unknown: bool | None = None
 
     @field_validator("status", mode="before")
     @classmethod
