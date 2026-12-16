@@ -313,9 +313,11 @@ def compute_rank_candidates(ranks: list[PlayerRank]) -> list[StatCandidate]:
     for rank in ranks:
         if rank.peak_tier is None or rank.peak_lp is None:
             continue
-        tier_diff = _tier_rank(rank.peak_tier)[0] - _tier_rank(rank.tier)[0]
-        lp_diff = rank.peak_lp - rank.lp if tier_diff == 0 else None
-        if tier_diff > 0 or (lp_diff is not None and lp_diff >= 100):
+        # Se compara tier Y division (Diamond 1 > Diamond 4); los LP solo se
+        # restan si ambos estan en la misma division, si no no significan nada.
+        peak_key, now_key = _tier_rank(rank.peak_tier), _tier_rank(rank.tier)
+        lp_diff = rank.peak_lp - rank.lp if peak_key == now_key else None
+        if peak_key > now_key or (lp_diff is not None and lp_diff >= 100):
             candidates.append(
                 StatCandidate(
                     kind="player_rank_peak_drop",

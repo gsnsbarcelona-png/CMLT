@@ -207,37 +207,40 @@ def fetch_upcoming_matches(league_slugs: list[str], now: datetime | None = None)
     horizon = datetime.combine(horizon_date, time(23, 59, 59), tzinfo=MADRID_TZ)
 
     matches: list[MatchInfo] = []
+    # TODAS las "Final" de la liga (jugadas o fuera del horizonte incluidas):
+    # el reetiquetado de la Final Four necesita la secuencia completa para
+    # saber que cruce es cual y cual es la gran final (igual que en resultados).
+    final_pool: list[MatchInfo] = []
     for slug in league_slugs:
         for event in _fetch_league_events(slug):
-            if event.get("type") != "match":
+            if event.get("type") != "match" or not event.get("startTime"):
                 continue
             state = event.get("state")
-            if state not in UPCOMING_STATES:
-                continue
-
             start_time = datetime.fromisoformat(event["startTime"].replace("Z", "+00:00"))
-            if state == "unstarted" and start_time > horizon:
-                continue
-
             teams = event.get("match", {}).get("teams") or [None, None]
             team1_name, team1_code = _parse_team(teams[0] if len(teams) > 0 else None)
             team2_name, team2_code = _parse_team(teams[1] if len(teams) > 1 else None)
-
-            matches.append(
-                MatchInfo(
-                    start_time=start_time.astimezone(MADRID_TZ),
-                    state=state,
-                    league_slug=slug,
-                    block_name=event.get("blockName") or "",
-                    team1_name=team1_name,
-                    team1_code=team1_code,
-                    team2_name=team2_name,
-                    team2_code=team2_code,
-                )
+            info = MatchInfo(
+                start_time=start_time.astimezone(MADRID_TZ),
+                state=state,
+                league_slug=slug,
+                block_name=event.get("blockName") or "",
+                team1_name=team1_name,
+                team1_code=team1_code,
+                team2_name=team2_name,
+                team2_code=team2_code,
             )
+            if info.block_name == "Final":
+                final_pool.append(info)
 
+            if state not in UPCOMING_STATES:
+                continue
+            if state == "unstarted" and start_time > horizon:
+                continue
+            matches.append(info)
+
+    _relabel_final_four_blocks(final_pool)
     matches.sort(key=lambda m: m.start_time)
-    _relabel_final_four_blocks(matches)
     return matches
 
 
@@ -406,9 +409,13 @@ def format_results_thread(results: list[ResultInfo], league_slugs: list[str], cl
         else:
             chunks[-1].append(line)
     total = len(chunks)
+    # Una sola cabecera para todo el hilo: llamar a choose() por parte hacia
+    # que la memoria anti-repeticion alternara la redaccion entre partes.
+    marker = "\x00"
+    header_tpl = _results_header(results, league_slugs, suffix=marker)
     tweets: list[str] = []
     for i, chunk in enumerate(chunks, start=1):
-        header = _results_header(results, league_slugs, suffix=f" ({i}/{total})")
+        header = header_tpl.replace(marker, f" ({i}/{total})")
         body = "\n".join([header, "", *chunk])
         tweets.append(body)
     if closing:
@@ -511,15 +518,53 @@ def _match_line(match: MatchInfo) -> str:
 
 
 
-def format_schedule_tweet(matches: list[MatchInfo], league_slugs: list[str]) -> str:
-    label = league_label(league_slugs)
-
-    if not matches:
-        return f"No hay partidos programados de {label} en los próximos 7 días."
-
+def _schedule_header(matches: list[MatchInfo], league_slugs: list[str], suffix: str = "") -> str:
     start_dates = [m.start_time.date() for m in matches]
     date_range = f"{min(start_dates):%d/%m} al {max(start_dates):%d/%m}"
+    return f"📅 Calendario {league_label(league_slugs)} ({date_range}){suffix}"
 
-    lines = [f"📅 Calendario {label} ({date_range})", ""]
-    lines.extend(_match_line(m) for m in matches)
-    return "\n".join(lines)
+
+def format_schedule_tweet(matches: list[MatchInfo], league_slugs: list[str], max_chars: int | None = None) -> str:
+    """Tweet de calendario. Con `max_chars`, si no caben todos los partidos se
+    recorta por el final con "…y X partidos más" (el hilo completo sale de
+    format_schedule_thread), igual que en resultados."""
+    if not matches:
+        return f"No hay partidos programados de {league_label(league_slugs)} en los próximos 7 días."
+
+    header = _schedule_header(matches, league_slugs)
+    lines = [_match_line(m) for m in matches]
+    text = "\n".join([header, "", *lines])
+    if max_chars is None or char_count.count_chars(text) <= max_chars:
+        return text
+    for keep in range(len(lines) - 1, 0, -1):
+        missing = len(lines) - keep
+        more = f"…y {missing} partido más" if missing == 1 else f"…y {missing} partidos más"
+        text = "\n".join([header, "", *lines[:keep], more])
+        if char_count.count_chars(text) <= max_chars:
+            return text
+    return text
+
+
+def format_schedule_thread(matches: list[MatchInfo], league_slugs: list[str], closing: str = "") -> list[str]:
+    """Todo el calendario repartido en tweets de <=280 caracteres, con
+    "(n/total)" en la cabecera; el cierre va en el ultimo (o aparte)."""
+    lines = [_match_line(m) for m in matches]
+    header_len = char_count.count_chars(_schedule_header(matches, league_slugs, suffix=" (9/9)"))
+    chunks: list[list[str]] = [[]]
+    for line in lines:
+        trial = "\n".join([*chunks[-1], line])
+        if chunks[-1] and header_len + 2 + char_count.count_chars(trial) > TWEET_LIMIT:
+            chunks.append([line])
+        else:
+            chunks[-1].append(line)
+    total = len(chunks)
+    tweets = [
+        "\n".join([_schedule_header(matches, league_slugs, suffix=f" ({i}/{total})"), "", *chunk])
+        for i, chunk in enumerate(chunks, start=1)
+    ]
+    if closing:
+        if char_count.count_chars(tweets[-1]) + 2 + char_count.count_chars(closing) <= TWEET_LIMIT:
+            tweets[-1] += f"\n\n{closing}"
+        else:
+            tweets.append(closing)
+    return tweets

@@ -94,15 +94,24 @@ async function api(path, options = {}) {
   }
 }
 
+const COMPOSE_DRAFT_KEY = "compose-draft-before-login";
+
 async function apiRequest(path, options) {
-  const res = await fetch(path, {
-    headers: { "Content-Type": "application/json" },
-    ...options,
-  });
+  // Con FormData (subida de imagen) el navegador pone el Content-Type con su
+  // boundary; forzar JSON rompe la subida.
+  const headers = options.body instanceof FormData ? {} : { "Content-Type": "application/json" };
+  const res = await fetch(path, { headers, ...options });
   const isJson = res.status !== 204 && res.headers.get("content-type")?.includes("application/json");
-  const body = isJson ? await res.json() : null;
+  const body = isJson ? await res.json().catch(() => null) : null;
   if (res.status === 401) {
-    // Sesion expirada (solo pasa con APP_PASSWORD configurada).
+    // Sesion expirada (solo pasa con APP_PASSWORD configurada). Lo que se
+    // estaba escribiendo se guarda para recuperarlo al volver a entrar.
+    try {
+      const text = document.getElementById("compose-content")?.value;
+      if (text && text.trim()) sessionStorage.setItem(COMPOSE_DRAFT_KEY, text);
+    } catch (e) {
+      // sin sessionStorage (modo privado): se pierde, como antes
+    }
     window.location.replace("/login");
     throw new Error("Sesión expirada.");
   }
@@ -114,7 +123,9 @@ async function apiRequest(path, options) {
 }
 
 // Avisos no bloqueantes (sustituyen a alert). Region aria-live, se cierran solos.
-function toast(message, variant = "info") {
+// La region aria-live se crea al cargar (no con el primer aviso): si nace
+// junto con el mensaje, los lectores de pantalla suelen perder ese primero.
+function ensureToastHost() {
   let host = document.getElementById("toast-container");
   if (!host) {
     host = document.createElement("div");
@@ -124,8 +135,13 @@ function toast(message, variant = "info") {
     host.setAttribute("aria-live", "polite");
     document.body.appendChild(host);
   }
+  return host;
+}
+
+function toast(message, variant = "info") {
+  const host = ensureToastHost();
   const el = document.createElement("div");
-  el.className = `toast toast-${variant === "error" ? "error" : "info"}`;
+  el.className = `toast toast-${["error", "success"].includes(variant) ? variant : "info"}`;
   el.textContent = message;
   host.appendChild(el);
   const remove = () => el.remove();
@@ -190,7 +206,7 @@ function escapeHtml(str) {
 
 function formatDate(iso) {
   if (!iso) return "";
-  return new Date(iso).toLocaleString();
+  return new Date(iso).toLocaleString("es-ES", { dateStyle: "short", timeStyle: "short" });
 }
 
 async function copyToClipboard(text) {
@@ -402,7 +418,7 @@ function imagePickerHtml() {
       <div class="image-suggestions"></div>
       <div class="image-branding"><button type="button" class="use-branded-bg-btn">🎨 Fondo del programa</button></div>
       <label class="image-upload-label">🖼️ Imagen<input type="file" accept="image/*" class="image-upload-input" /></label>
-      <img class="image-preview" hidden />
+      <img class="image-preview" alt="Imagen adjunta al tweet" hidden />
       <button type="button" class="remove-image-btn" hidden>Quitar imagen</button>
       <a class="download-image-btn" hidden download>Descargar imagen</a>
     </div>
@@ -498,9 +514,9 @@ function bindImagePicker(root, { suggestedTeams = [], initialUrl = null } = {}) 
     const formData = new FormData();
     formData.append("file", file);
     try {
-      const res = await fetch("/api/images", { method: "POST", body: formData });
-      const body = await res.json();
-      if (!res.ok) throw new Error(body?.detail || `Error ${res.status}`);
+      // Por api(): sesion caducada -> /login, aviso de servidor lento y
+      // errores no JSON (ej. un 413 del proxy) con mensaje legible.
+      const body = await api("/api/images", { method: "POST", body: formData });
       setImage(body.image_url);
     } catch (e) {
       toast(e.message, "error");
@@ -660,6 +676,7 @@ async function generateResultCards({
   metaFn,
   loadingText,
   emptyMessage,
+  saveSourceFn,
 }) {
   const resultsEl = document.getElementById(resultsElId);
   const btn = document.getElementById(btnId);
@@ -688,7 +705,9 @@ async function generateResultCards({
         bindCopyButton(card.querySelector(`.copy-${source}-btn`), getText);
         bindOpenXButton(card.querySelector(`.open-x-${source}-btn`), getText, () => card.dataset.imageUrl);
         bindShareButton(card.querySelector(`.share-${source}-btn`), getText, () => card.dataset.imageUrl);
-        bindSaveButton(card.querySelector(`.save-${source}-btn`), getText, source, () => card.dataset.imageUrl);
+        const saveSource = saveSourceFn ? saveSourceFn(r) : source;
+        card.dataset.saveSource = saveSource;
+        bindSaveButton(card.querySelector(`.save-${source}-btn`), getText, saveSource, () => card.dataset.imageUrl);
       }
     });
   } catch (e) {
@@ -708,8 +727,24 @@ function updateCounterEl(counterEl, text) {
 }
 
 function initTabs() {
-  document.querySelectorAll(".tab-btn").forEach((btn) => {
+  const buttons = Array.from(document.querySelectorAll(".tab-btn"));
+  buttons.forEach((btn, i) => {
+    // ARIA completo de pestanas: cada boton apunta a su panel y viceversa.
+    const panel = document.getElementById(`tab-${btn.dataset.tab}`);
+    btn.id = btn.id || `tab-btn-${btn.dataset.tab}`;
+    if (panel) {
+      btn.setAttribute("aria-controls", panel.id);
+      panel.setAttribute("role", "tabpanel");
+      panel.setAttribute("aria-labelledby", btn.id);
+    }
     btn.addEventListener("click", () => switchTab(btn.dataset.tab));
+    // Flechas izquierda/derecha para moverse entre pestanas con el teclado.
+    btn.addEventListener("keydown", (e) => {
+      if (e.key !== "ArrowRight" && e.key !== "ArrowLeft") return;
+      const next = buttons[(i + (e.key === "ArrowRight" ? 1 : buttons.length - 1)) % buttons.length];
+      next.focus();
+      switchTab(next.dataset.tab);
+    });
   });
 }
 
@@ -974,6 +1009,7 @@ function selectTeamOption(selectEl, rawName) {
 
 function updateComposeMode() {
   const mode = document.querySelector('input[name="mode"]:checked').value;
+  setComposeFeedback("", false); // el mensaje del modo anterior no aplica al nuevo
   document.getElementById("mode-calendar").hidden = mode !== "calendar";
   document.getElementById("mode-match-day").hidden = mode !== "match-day";
   document.getElementById("mode-results").hidden = mode !== "results";
@@ -1071,6 +1107,9 @@ async function handleWeeklyPack() {
     resultsElId: "weekly-pack-results",
     btnId: "weekly-pack-generate-btn",
     source: "weekly-pack",
+    // Cada pieza se guarda con el modo que la genera (calendar, results...):
+    // asi el historial y la sugerencia del dia saben que ya esta hecha.
+    saveSourceFn: (r) => r.kind || "weekly-pack",
     metaFn: (r) => r.label,
     loadingText: "Preparando el pack semanal...",
     fetchResults: async () => {
@@ -1100,7 +1139,9 @@ async function handleWeeklyPack() {
         .join("");
     card.appendChild(thread);
     const areas = thread.querySelectorAll(".thread-part");
-    thread.querySelectorAll(".thread-save-btn").forEach((b, i) => bindSaveButton(b, () => areas[i].value, "weekly-pack"));
+    thread
+      .querySelectorAll(".thread-save-btn")
+      .forEach((b, i) => bindSaveButton(b, () => areas[i].value, item.kind || "weekly-pack"));
     thread.querySelectorAll(".thread-copy-btn").forEach((b, i) => bindCopyButton(b, () => areas[i].value));
     thread.querySelectorAll(".thread-open-x-btn").forEach((b, i) => bindOpenXButton(b, () => areas[i].value));
   });
@@ -1122,7 +1163,11 @@ async function handleWeeklyPackSaveAll() {
     try {
       await api("/api/tweets", {
         method: "POST",
-        body: JSON.stringify({ content, source: "weekly-pack", image_url: card.dataset.imageUrl || null }),
+        body: JSON.stringify({
+          content,
+          source: card.dataset.saveSource || "weekly-pack",
+          image_url: card.dataset.imageUrl || null,
+        }),
       });
       saved += 1;
     } catch (e) {
@@ -1458,6 +1503,9 @@ function updateCharCounter() {
 }
 
 function setComposeFeedback(message, isError) {
+  // En movil el mensaje queda debajo del editor y de la barra fija, fuera de
+  // pantalla: los errores tambien salen como aviso flotante.
+  if (message && isError) toast(message, "error");
   const el = document.getElementById("compose-feedback");
   el.textContent = message || "";
   el.classList.toggle("error", !!isError);
@@ -1749,7 +1797,7 @@ function historyCardHtml(tweet) {
       : "";
   const error = tweet.error_message ? `<div class="card-error">${escapeHtml(tweet.error_message)}</div>` : "";
   const retryBtn = tweet.status === "failed" ? `<button class="retry-btn" data-id="${tweet.id}">Reintentar</button>` : "";
-  const image = tweet.image_url ? `<img class="image-preview" src="${escapeHtml(tweet.image_url)}" />` : "";
+  const image = tweet.image_url ? `<img class="image-preview" src="${escapeHtml(tweet.image_url)}" alt="Imagen adjunta al tweet" />` : "";
   return `
     <div class="card" data-id="${tweet.id}">
       <div class="card-header">
@@ -1832,7 +1880,8 @@ function initBackup() {
       link.href = URL.createObjectURL(blob);
       link.download = `tweet-automation-backup-${new Date().toISOString().slice(0, 10)}.json`;
       link.click();
-      URL.revokeObjectURL(link.href);
+      // Revocar en el acto puede cancelar la descarga en Firefox/Safari.
+      setTimeout(() => URL.revokeObjectURL(link.href), 10000);
       say(`Descargados ${data.tweets.length} tweets.`);
     } catch (e) {
       say(`Error: ${e.message}`);
@@ -1857,7 +1906,24 @@ function initBackup() {
 }
 
 // ---------- Init ----------
+function restoreComposeDraft() {
+  try {
+    const text = sessionStorage.getItem(COMPOSE_DRAFT_KEY);
+    if (!text) return;
+    sessionStorage.removeItem(COMPOSE_DRAFT_KEY);
+    const area = document.getElementById("compose-content");
+    if (area && !area.value) {
+      area.value = text;
+      area.dispatchEvent(new Event("input"));
+      toast("Recuperado el texto que tenías al caducar la sesión.", "success");
+    }
+  } catch (e) {
+    // sin sessionStorage: nada que recuperar
+  }
+}
+
 document.addEventListener("DOMContentLoaded", () => {
+  ensureToastHost();
   initTheme();
   initTabs();
   initCompose();
@@ -1866,6 +1932,7 @@ document.addEventListener("DOMContentLoaded", () => {
   showVersion();
   initBackup();
   initLogout();
+  restoreComposeDraft();
 });
 
 if ("serviceWorker" in navigator) {

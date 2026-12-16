@@ -351,3 +351,15 @@ def test_too_many_network_failures_raise(mocker):
     mocker.patch("app.services.ranked_service.httpx.get", side_effect=httpx.ConnectTimeout("timeout"))
     with pytest.raises(ranked_service.RankedError):
         ranked_service.fetch_all_player_ranks(["a", "b", "c"])
+
+
+def test_peak_drop_counts_divisions_within_same_tier():
+    # Pico Diamond 1 (50 LP), ahora Diamond 4 (80 LP): son 3 divisiones abajo
+    # aunque los LP "suban"; antes se restaban LP de divisiones distintas.
+    candidates = compute_rank_candidates([_rank("Escik", "Diamond 4", 80, peak_tier="Diamond 1", peak_lp=50)])
+    assert any(c.kind == "player_rank_peak_drop" for c in candidates)
+
+
+def test_no_peak_drop_for_small_lp_dip_in_same_division():
+    candidates = compute_rank_candidates([_rank("Escik", "Diamond 1", 20, peak_tier="Diamond 1", peak_lp=60)])
+    assert not any(c.kind == "player_rank_peak_drop" for c in candidates)
