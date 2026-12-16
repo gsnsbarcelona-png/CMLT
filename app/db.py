@@ -50,6 +50,7 @@ def init_db() -> None:
             os.makedirs(db_dir, exist_ok=True)
     SQLModel.metadata.create_all(engine)
     _add_column_if_missing("tweet", "image_url", "TEXT")
+    _add_column_if_missing("tweet", "reply_to", "INTEGER")
 
 
 def get_session() -> Generator[Session, None, None]:

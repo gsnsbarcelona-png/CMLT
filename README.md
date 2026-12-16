@@ -16,6 +16,8 @@ En Compose hay nueve modos visibles por defecto — **Calendario**, **Día de pa
 
 Cada resultado (y cada borrador/tweet del historial) tiene un botón **Copiar** para pegarlo directamente donde publiques manualmente, sin depender de la API de X. Calendario/Stats/Manual usan el editor compartido de abajo, con **Guardar borrador**/**Publicar ahora**; los modos que muestran varias variantes en tarjetas (H2H Hoy, Duelo 1v1, Efeméride, Cruce LEC) tienen un botón **Guardar** por tarjeta — nada se guarda solo, eliges qué variante(s) quedan como borrador.
 
+Cuando Calendario o Resultados no caben en un tweet salen como **hilo**. Además de Guardar/Copiar cada parte, **Publicar hilo en X** publica todas las partes encadenadas: cada una responde a la anterior, así que en X se ve como un hilo. La imagen adjunta va en la primera parte. Si una parte falla (por ejemplo por el límite de publicaciones), las anteriores quedan publicadas y el botón pasa a **Continuar hilo**, que sigue desde la que falló sin repetir nada.
+
 ### Imagen adjunta (opcional)
 
 Cualquier tweet (el del editor compartido, cada tarjeta de los modos múltiples, o un borrador ya guardado en la pestaña Borradores) puede llevar una imagen adjunta al publicarse en X. Formas de elegirla:

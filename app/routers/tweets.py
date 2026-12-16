@@ -21,6 +21,17 @@ class TweetCreate(BaseModel):
     _check_image_url = field_validator("image_url")(validate_image_url)
 
 
+MAX_THREAD_PARTS = 25
+
+
+class ThreadCreate(BaseModel):
+    parts: list[str] = Field(min_length=2, max_length=MAX_THREAD_PARTS)
+    source: str = Field(default="manual", pattern=r"^[a-z0-9_-]{1,32}$")
+    image_url: str | None = None  # solo para la primera parte
+
+    _check_image_url = field_validator("image_url")(validate_image_url)
+
+
 class TweetUpdate(BaseModel):
     content: str
     image_url: str | None = None
@@ -86,13 +97,74 @@ def delete_tweet(tweet_id: int, session: Session = Depends(get_session)) -> None
     session.commit()
 
 
+@router.post("/thread", status_code=201)
+def publish_thread(payload: ThreadCreate, session: Session = Depends(get_session)) -> dict:
+    """Guarda las partes de un hilo enlazadas (cada una apunta a la anterior)
+    y las publica en orden, cada una como respuesta a la anterior en X. Si una
+    falla se para ahi: esa queda "failed" y las siguientes como borrador; se
+    retoma publicando cada una (POST /{id}/publish), que respeta la cadena."""
+    parts = [p.strip() for p in payload.parts]
+    if any(not p for p in parts):
+        raise HTTPException(status_code=400, detail="Hay partes del hilo vacías.")
+    for i, part in enumerate(parts, start=1):
+        count = char_count.count_chars(part)
+        if count > char_count.TWEET_CHAR_LIMIT:
+            raise HTTPException(
+                status_code=400,
+                detail=f"La parte {i} supera el límite de {char_count.TWEET_CHAR_LIMIT} caracteres ({count}).",
+            )
+
+    tweets: list[Tweet] = []
+    previous_id: int | None = None
+    for i, part in enumerate(parts):
+        tweet = Tweet(
+            content=part,
+            source=payload.source,
+            char_count=char_count.count_chars(part),
+            image_url=payload.image_url if i == 0 else None,
+            reply_to=previous_id,
+        )
+        session.add(tweet)
+        session.commit()
+        session.refresh(tweet)
+        tweets.append(tweet)
+        previous_id = tweet.id
+
+    published = 0
+    error: str | None = None
+    for index, tweet in enumerate(tweets):
+        result = _publish_one(tweet.id, session)
+        tweets[index] = result
+        if result.status != "published":
+            error = f"Falló la parte {index + 1}: {result.error_message}"
+            break
+        published += 1
+    # Cada commit caduca los objetos ya cargados: se recargan antes de
+    # serializar (si no, model_dump sale vacio).
+    for tweet in tweets:
+        session.refresh(tweet)
+    return {"tweets": [t.model_dump(mode="json") for t in tweets], "published": published, "error": error}
+
+
 @router.post("/{tweet_id}/publish")
 def publish(tweet_id: int, session: Session = Depends(get_session)) -> Tweet:
+    return _publish_one(tweet_id, session)
+
+
+def _publish_one(tweet_id: int, session: Session) -> Tweet:
     tweet = session.get(Tweet, tweet_id)
     if tweet is None:
         raise HTTPException(status_code=404, detail="Tweet no encontrado.")
     if tweet.status == "published":
         raise HTTPException(status_code=409, detail="Este tweet ya fue publicado.")
+
+    # Parte de un hilo: la anterior tiene que estar ya en X para responderle.
+    reply_to_remote: str | None = None
+    if tweet.reply_to is not None:
+        parent = session.get(Tweet, tweet.reply_to)
+        if parent is None or parent.status != "published" or not parent.tweet_id:
+            raise HTTPException(status_code=409, detail="Publica antes la parte anterior del hilo.")
+        reply_to_remote = parent.tweet_id
 
     current_count = char_count.count_chars(tweet.content)
     if current_count > char_count.TWEET_CHAR_LIMIT:
@@ -115,7 +187,10 @@ def publish(tweet_id: int, session: Session = Depends(get_session)) -> Tweet:
     session.refresh(tweet)
 
     try:
-        remote_id = publish_tweet(tweet.content, tweet.image_url)
+        if reply_to_remote:
+            remote_id = publish_tweet(tweet.content, tweet.image_url, in_reply_to=reply_to_remote)
+        else:
+            remote_id = publish_tweet(tweet.content, tweet.image_url)
     except Exception as exc:
         tweet.status = "failed"
         tweet.error_message = str(exc) if isinstance(exc, XPublishError) else "Error inesperado al publicar."

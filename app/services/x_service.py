@@ -59,9 +59,10 @@ def _load_image_bytes(image_url: str) -> tuple[bytes, str]:
     return stored[0], name
 
 
-def publish_tweet(text: str, image_url: str | None = None) -> str:
+def publish_tweet(text: str, image_url: str | None = None, in_reply_to: str | None = None) -> str:
     """Publica un tweet (opcionalmente con una imagen adjunta) y devuelve el
-    id devuelto por X.
+    id devuelto por X. Con `in_reply_to` (id de X) se publica como respuesta
+    a ese tweet: asi se encadenan las partes de un hilo.
 
     Levanta XPublishError con un mensaje en espanol listo para mostrar al
     usuario si algo falla; nunca deja pasar la excepcion cruda de tweepy.
@@ -83,7 +84,7 @@ def publish_tweet(text: str, image_url: str | None = None) -> str:
 
     client = get_x_client()
     try:
-        response = client.create_tweet(text=text, media_ids=media_ids or None)
+        response = client.create_tweet(text=text, media_ids=media_ids or None, in_reply_to_tweet_id=in_reply_to)
     except tweepy.errors.Unauthorized as exc:
         raise XPublishError(
             "Las credenciales de X son inválidas o expiraron. Revisa las keys en tu archivo .env."
