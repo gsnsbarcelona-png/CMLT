@@ -306,5 +306,6 @@ def compose_branded_image(team_logo_bytes_list: list[bytes] | None = None, names
     _place_with_panel(brand_logo, brand_x + brand_logo.width // 2, brand_y + brand_logo.height // 2)
 
     buffer = BytesIO()
-    canvas.convert("RGB").save(buffer, format="PNG")
+    # compress_level bajo: menos CPU en la instancia gratuita; X recomprime igual.
+    canvas.convert("RGB").save(buffer, format="PNG", compress_level=3)
     return buffer.getvalue()
