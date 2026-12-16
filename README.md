@@ -2,6 +2,8 @@
 
 Aplicación web local para generar tweets a partir de datos reales de la LES/LEC (o manualmente), revisarlos, copiarlos y opcionalmente publicarlos en X (Twitter) con un click.
 
+**App desplegada:** https://tweet-automation-lzai.onrender.com/ (pide la contraseña `APP_PASSWORD` configurada en Render; la primera carga tras un rato sin uso tarda ~30–60 s porque el plan gratuito duerme el servidor).
+
 En Compose hay nueve modos visibles por defecto — **Calendario**, **Día de partido** (pack en un clic: calendario + H2H de cada partido de hoy), **Resultados** (marcadores de la última jornada), **Stats**, **H2H Hoy**, **Duelo 1v1**, **Top/Ranking**, **Efeméride** y **Cruce LEC**. Los modos de datos reales arman el texto con frases fijas a partir de los datos reales; la app no usa IA. Las preguntas de cierre tienen varias redacciones alternativas (`app/services/phrasing.py`) y se evita repetir las usadas hace poco, así regenerar da un texto distinto.
 
 - **Calendario**: próximos partidos de **LES** y/o **LEC**, datos reales de la API pública de LoL Esports.
