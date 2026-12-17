@@ -177,3 +177,38 @@ def test_titles_that_do_not_fit_are_dropped_whole():
     text = team_intro_service._player_tweet(p, 2, 8)
     assert char_count.count_chars(text) <= 280 and "…" not in text
     assert text.endswith("Z10 Scouting Grounds 1st Phase (Team Vil)") and "Comic Con" not in text
+
+
+def _team(name, league="LEC", players=0, status="active"):
+    return {"name": name, "status": status, "homeLeague": {"name": league},
+            "players": [{"summonerName": f"p{i}"} for i in range(players)]}
+
+
+def test_league_teams_skip_historic_ones(mocker):
+    from app.services import lolesports_service as lol
+
+    mocker.patch.object(lol, "_fetch_all_teams", return_value=[
+        _team("Fnatic", players=6),
+        _team("Team Heretics", players=1),  # plantilla aun sin cargar, pero juega en el calendario
+        _team("Gambit Gaming"),  # historico: sin jugadores ni partidos
+        _team("Lemondogs", players=1),
+        _team("Los Ratones", players=5),  # "home league" LEC en la API, pero no la juega
+        _team("KOI", players=5, status="archived"),
+        _team("UCAM Esports Club", league="LES", players=5),
+        _team("Equipo Nuevo", league="LES", players=5),  # LES: recien llegado sin partidos
+        _team("Historico LES", league="LES", players=1),
+    ])
+    mocker.patch.object(lol, "_fetch_league_events", return_value=[
+        {"match": {"teams": [{"name": "Fnatic"}, {"name": "Team Heretics"}, {"name": "UCAM Esports Club"}]}},
+        {"type": "show"},
+    ])
+    assert lol.list_league_teams("lec") == ["Fnatic", "Team Heretics"]
+    assert lol.list_league_teams("les") == ["Equipo Nuevo", "UCAM Esports Club"]
+
+
+def test_league_teams_without_schedule_use_full_rosters(mocker):
+    from app.services import lolesports_service as lol
+
+    mocker.patch.object(lol, "_fetch_all_teams", return_value=[_team("Fnatic", players=6), _team("Gambit Gaming")])
+    mocker.patch.object(lol, "_fetch_league_events", side_effect=lol.LoLEsportsError("caido"))
+    assert lol.list_league_teams("lec") == ["Fnatic"]
