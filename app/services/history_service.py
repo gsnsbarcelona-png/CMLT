@@ -176,11 +176,27 @@ def format_anniversary_quick_fact_plain(anniversary: Anniversary, is_exact: bool
     reserved = char_count.count_chars(prefix) + 2 + 2 + char_count.count_chars(closing_tags())
     budget = char_count.TWEET_CHAR_LIMIT - reserved
 
-    body = f"{anniversary.headline.lower()} ({anniversary.era_name}): {anniversary.detail}"
+    body = f"{_sentence_case(anniversary.headline)} ({anniversary.era_name}): {anniversary.detail}"
     if char_count.count_chars(body) > budget:
         body = _truncate(body, budget)
 
     return f"{prefix}, {body}"
+
+
+# Palabras con las que un titular puede empezar sin ser un nombre propio: solo
+# esas se pasan a minuscula al ir a mitad de frase ("un 16/01 de 2026, se
+# anuncio..."). Un nombre de equipo o jugador ("MAD Lions", "GIANTX PRIDE")
+# se deja tal cual.
+_LOWERABLE_FIRST_WORDS = {
+    "se", "el", "la", "los", "las", "un", "una", "primer", "primera", "tercer", "segundo", "nace", "nació",
+}
+
+
+def _sentence_case(headline: str) -> str:
+    first = headline.split(" ", 1)[0]
+    if first.lower() in _LOWERABLE_FIRST_WORDS:
+        return headline[0].lower() + headline[1:]
+    return headline
 
 
 def closing_tags() -> str:

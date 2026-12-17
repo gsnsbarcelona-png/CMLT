@@ -180,3 +180,30 @@ def test_find_for_today_on_leap_day_does_not_crash():
     anniversary, is_exact, days_away = find_for_today(date(2028, 2, 29))
     assert anniversary is not None
     assert days_away >= 0
+
+
+def test_real_database_never_truncates_and_dates_are_valid():
+    """La base curada real: cada efemeride cabe entera (sin "…") en los dos
+    formatos, con el cierre incluido, y tiene una fecha valida y fuente."""
+    from datetime import date
+
+    from app.services import char_count, history_service
+
+    entries = history_service.load_anniversaries()
+    assert len(entries) >= 30
+    closing = history_service.closing_tags()
+    for a in entries:
+        today = date(2026, a.month, a.day)
+        assert a.source
+        for fn in (history_service.format_anniversary_plain, history_service.format_anniversary_quick_fact_plain):
+            text = fn(a, True, today=today)
+            assert "…" not in text, a.headline
+            assert char_count.count_chars(f"{text}\n\n{closing}") <= char_count.TWEET_CHAR_LIMIT
+
+
+def test_quick_fact_keeps_team_names_capitalized():
+    from app.services.history_service import _sentence_case
+
+    assert _sentence_case("GIANTX PRIDE ganó la Final Four") == "GIANTX PRIDE ganó la Final Four"
+    assert _sentence_case("MAD Lions ganó el European Masters") == "MAD Lions ganó el European Masters"
+    assert _sentence_case("Se presentó oficialmente KOI") == "se presentó oficialmente KOI"
