@@ -1,25 +1,17 @@
 [
   {
-    "month": 8,
-    "day": 12,
-    "year": 2021,
-    "headline": "Vodafone Giants campeón de verano",
-    "detail": "3-1 a UCAM Esports en la final (Barcelona), su séptimo título nacional.",
-    "era_name": "Superliga",
-    "teams": ["Vodafone Giants", "UCAM Esports Club"],
-    "today_connection": "GIANTX sigue compitiendo hoy en la LES.",
-    "source": "COPE, RTP Arena, Murcia.com (agosto 2021)"
-  },
-  {
-    "month": 8,
-    "day": 20,
-    "year": 2022,
-    "headline": "Heretics ganó su primer título",
-    "detail": "3-1 a Giants en la final de verano (IFEMA Madrid), con récord de audiencia.",
-    "era_name": "Superliga",
-    "teams": ["Team Heretics", "Giants"],
-    "today_connection": "Heretics Academy sigue compitiendo hoy en la LES.",
-    "source": "Dexerto, ElDesmarque, Millenium, FullEsports (agosto 2022)"
+    "month": 3,
+    "day": 25,
+    "year": 2018,
+    "headline": "MAD Lions ganó la primavera de la Superliga",
+    "detail": "3-0 a Movistar Riders en la final, tras acabar líder de la fase regular.",
+    "era_name": "Superliga Orange",
+    "teams": [
+      "MAD Lions E.C.",
+      "Movistar Riders"
+    ],
+    "today_connection": null,
+    "source": "Leaguepedia (lol.fandom.com): resultados y calendario de la final"
   },
   {
     "month": 9,
@@ -28,20 +20,359 @@
     "headline": "MAD Lions completó el doblete del año",
     "detail": "3-1 a Vodafone Giants en la final de verano, tras ganar 3-0 la primavera en Murcia.",
     "era_name": "Superliga Orange",
-    "teams": ["MAD Lions", "Vodafone Giants"],
+    "teams": [
+      "MAD Lions",
+      "Vodafone Giants"
+    ],
     "today_connection": null,
     "source": "elEconomista, VivirEdiciones (septiembre 2018)"
+  },
+  {
+    "month": 9,
+    "day": 30,
+    "year": 2018,
+    "headline": "MAD Lions ganó el European Masters",
+    "detail": "3-0 a Ninjas in Pyjamas en la final, el mismo año en que ganaron primavera y verano de la Superliga.",
+    "era_name": "European Masters",
+    "teams": [
+      "MAD Lions"
+    ],
+    "today_connection": null,
+    "source": "GosuGamers, gol.gg, LVP (video oficial) (septiembre 2018)"
+  },
+  {
+    "month": 3,
+    "day": 31,
+    "year": 2019,
+    "headline": "Splyce Vipers ganó su primer título",
+    "detail": "3-2 a Origen BCN en la final de primavera (Cartuja Center, Sevilla), decidida en el quinto mapa. MVP: Freeze.",
+    "era_name": "Superliga Orange",
+    "teams": [
+      "Splyce Vipers",
+      "Origen BCN"
+    ],
+    "today_connection": "Fue la final más vista de la Superliga hasta entonces (+210.000 espectadores).",
+    "source": "LVP oficial, Cuatro.com, Vandal, Esports Bureau (marzo/abril 2019)"
+  },
+  {
+    "month": 9,
+    "day": 1,
+    "year": 2019,
+    "headline": "Vodafone Giants, campeón de verano",
+    "detail": "3-2 a Origen BCN en la final, tras acabar líder de la fase regular.",
+    "era_name": "Superliga Orange",
+    "teams": [
+      "Vodafone Giants",
+      "Origen BCN"
+    ],
+    "today_connection": null,
+    "source": "Leaguepedia (lol.fandom.com): resultados y calendario de la final"
+  },
+  {
+    "month": 10,
+    "day": 16,
+    "year": 2019,
+    "headline": "Elyoya subió al primer equipo de Movistar Riders",
+    "detail": "Javier 'Elyoya' Prades pasó de la Academy al equipo principal como jungla.",
+    "era_name": "Superliga Orange",
+    "teams": [
+      "Movistar Riders"
+    ],
+    "today_connection": "Después ganó la LEC con MAD Lions en 2021, en su primer año en la liga.",
+    "source": "Vandal, Millenium, Wikipedia (octubre 2019)"
+  },
+  {
+    "month": 4,
+    "day": 2,
+    "year": 2020,
+    "headline": "Vodafone Giants se coronó hexacampeón",
+    "detail": "3-2 a Movistar Riders en la final de primavera, jugada en remoto por la pandemia. MVP: Attila.",
+    "era_name": "Superliga Orange",
+    "teams": [
+      "Vodafone Giants",
+      "Movistar Riders"
+    ],
+    "today_connection": null,
+    "source": "LVP oficial, esportbase.valenciaplaza.com, Vandal, Gameit (abril 2020)"
+  },
+  {
+    "month": 9,
+    "day": 4,
+    "year": 2020,
+    "headline": "Movistar Riders, campeón de verano",
+    "detail": "3-0 a G2 Arctic en la final, tras acabar líder de la fase regular. En primavera habían perdido la final ante Vodafone Giants.",
+    "era_name": "Superliga Orange",
+    "teams": [
+      "Movistar Riders",
+      "G2 Arctic"
+    ],
+    "today_connection": null,
+    "source": "Leaguepedia (lol.fandom.com): resultados y calendario de la final"
+  },
+  {
+    "month": 3,
+    "day": 25,
+    "year": 2021,
+    "headline": "UCAM Esports ganó su primer título de Superliga",
+    "detail": "3-0 a Cream Real Betis en la final de primavera.",
+    "era_name": "Superliga",
+    "teams": [
+      "UCAM Esports Club",
+      "Cream Real Betis"
+    ],
+    "today_connection": null,
+    "source": "Leaguepedia (lol.fandom.com): resultados y calendario de la final"
+  },
+  {
+    "month": 4,
+    "day": 11,
+    "year": 2021,
+    "headline": "MAD Lions, campeón de la LEC",
+    "detail": "3-2 a Rogue en la final de primavera, con Elyoya en su primer año en la LEC.",
+    "era_name": "LEC (equipo español)",
+    "teams": [
+      "MAD Lions",
+      "Rogue"
+    ],
+    "today_connection": null,
+    "source": "Leaguepedia (lol.fandom.com): resultados y calendario de la final"
+  },
+  {
+    "month": 8,
+    "day": 12,
+    "year": 2021,
+    "headline": "Vodafone Giants campeón de verano",
+    "detail": "3-1 a UCAM Esports en la final (Barcelona), su séptimo título nacional.",
+    "era_name": "Superliga",
+    "teams": [
+      "Vodafone Giants",
+      "UCAM Esports Club"
+    ],
+    "today_connection": "Su heredero, GIANTX, nació en 2023 de la fusión de Giants con Excel.",
+    "source": "COPE, RTP Arena, Murcia.com (agosto 2021)"
+  },
+  {
+    "month": 8,
+    "day": 29,
+    "year": 2021,
+    "headline": "MAD Lions repitió título en la LEC",
+    "detail": "3-1 a Fnatic en la final de verano: campeones de primavera y verano en 2021.",
+    "era_name": "LEC (equipo español)",
+    "teams": [
+      "MAD Lions",
+      "Fnatic"
+    ],
+    "today_connection": null,
+    "source": "Leaguepedia (lol.fandom.com): resultados y calendario de la final"
+  },
+  {
+    "month": 12,
+    "day": 15,
+    "year": 2021,
+    "headline": "Se presentó oficialmente KOI",
+    "detail": "Ibai Llanos y Gerard Piqué lo presentaron en el Palau Sant Jordi ante más de 15.000 personas y +400.000 espectadores en Twitch.",
+    "era_name": "Superliga",
+    "teams": [
+      "KOI"
+    ],
+    "today_connection": "Su equipo de la LES, Movistar KOI Fénix, fue el primer campeón de la LES en 2026.",
+    "source": "Wikipedia, Infobae, Record.com.mx, NacioDigital, Gamereactor (diciembre 2021)"
+  },
+  {
+    "month": 3,
+    "day": 30,
+    "year": 2022,
+    "headline": "Fnatic TQ, campeón en su primer split",
+    "detail": "3-0 a BISONS ECLUB en la final de primavera, tras acabar líder de la fase regular.",
+    "era_name": "Superliga",
+    "teams": [
+      "Fnatic TQ",
+      "BISONS ECLUB"
+    ],
+    "today_connection": null,
+    "source": "Leaguepedia (lol.fandom.com): resultados y calendario de la final"
+  },
+  {
+    "month": 8,
+    "day": 20,
+    "year": 2022,
+    "headline": "Heretics ganó su primer título",
+    "detail": "3-1 a Giants en la final de verano (IFEMA Madrid), con récord de audiencia.",
+    "era_name": "Superliga",
+    "teams": [
+      "Team Heretics",
+      "Giants"
+    ],
+    "today_connection": "Un mes después, Heretics ganó también el European Masters.",
+    "source": "Dexerto, ElDesmarque, Millenium, FullEsports (agosto 2022)"
+  },
+  {
+    "month": 9,
+    "day": 25,
+    "year": 2022,
+    "headline": "Team Heretics ganó el European Masters",
+    "detail": "3-2 a Team BDS Academy en la gran final de verano, un mes después de ganar la Superliga.",
+    "era_name": "European Masters",
+    "teams": [
+      "Team Heretics",
+      "Team BDS Academy"
+    ],
+    "today_connection": null,
+    "source": "Leaguepedia (lol.fandom.com): resultados y calendario de la final"
+  },
+  {
+    "month": 4,
+    "day": 1,
+    "year": 2023,
+    "headline": "Movistar Riders, campeón de primavera",
+    "detail": "3-0 a Team Heretics Academy en la final.",
+    "era_name": "Superliga",
+    "teams": [
+      "Movistar Riders",
+      "Team Heretics Academy"
+    ],
+    "today_connection": null,
+    "source": "Leaguepedia (lol.fandom.com): resultados y calendario de la final"
+  },
+  {
+    "month": 4,
+    "day": 23,
+    "year": 2023,
+    "headline": "MAD Lions volvió a ganar la LEC",
+    "detail": "3-2 a Team BDS en la final de primavera.",
+    "era_name": "LEC (equipo español)",
+    "teams": [
+      "MAD Lions",
+      "Team BDS"
+    ],
+    "today_connection": null,
+    "source": "Leaguepedia (lol.fandom.com): resultados y calendario de la final"
+  },
+  {
+    "month": 8,
+    "day": 12,
+    "year": 2023,
+    "headline": "Movistar Riders hizo el doblete",
+    "detail": "3-1 a BISONS ECLUB en la final de verano, tras ganar también la primavera.",
+    "era_name": "Superliga",
+    "teams": [
+      "Movistar Riders",
+      "BISONS ECLUB"
+    ],
+    "today_connection": null,
+    "source": "Leaguepedia (lol.fandom.com): resultados y calendario de la final"
+  },
+  {
+    "month": 12,
+    "day": 14,
+    "year": 2023,
+    "headline": "Giants y Excel se fusionan y nace GiantX",
+    "detail": "Fusión de Giants (Málaga) y Excel Esports (Londres).",
+    "era_name": "transición Vodafone Giants -> GiantX",
+    "teams": [
+      "Giants",
+      "Excel Esports"
+    ],
+    "today_connection": "Su filial en España, GIANTX PRIDE, ganó el verano y la Final Four de 2025.",
+    "source": "elespanol.com, esportbase.valenciaplaza.com, esports-news.co.uk (diciembre 2023)"
+  },
+  {
+    "month": 4,
+    "day": 5,
+    "year": 2024,
+    "headline": "Heretics Academy ganó su primer título",
+    "detail": "3-1 a Guasones en la final de primavera, tras acabar líder de la fase regular.",
+    "era_name": "Superliga",
+    "teams": [
+      "Team Heretics Academy",
+      "Guasones"
+    ],
+    "today_connection": null,
+    "source": "Leaguepedia (lol.fandom.com): resultados y calendario de la final"
+  },
+  {
+    "month": 8,
+    "day": 3,
+    "year": 2024,
+    "headline": "Heretics Academy repitió título en verano",
+    "detail": "3-0 a Barça eSports en la final, su segundo título seguido.",
+    "era_name": "Superliga",
+    "teams": [
+      "Team Heretics Academy",
+      "Barça eSports"
+    ],
+    "today_connection": null,
+    "source": "Leaguepedia (lol.fandom.com): resultados y calendario de la final"
+  },
+  {
+    "month": 3,
+    "day": 6,
+    "year": 2025,
+    "headline": "Tercer título seguido de Heretics Academy",
+    "detail": "3-1 a Barça eSports en la final de invierno, tras ganar la primavera y el verano de 2024.",
+    "era_name": "Superliga Domino's",
+    "teams": [
+      "Team Heretics Academy",
+      "Barça eSports"
+    ],
+    "today_connection": null,
+    "source": "Leaguepedia (lol.fandom.com): resultados y calendario de la final"
   },
   {
     "month": 5,
     "day": 30,
     "year": 2025,
-    "headline": "Barca eSports ganó su primer título",
+    "headline": "Barça eSports ganó su primer título",
     "detail": "3-1 a GiantX Pride en la final de primavera (Torrevieja), tras perder dos finales previas.",
     "era_name": "Superliga Domino's",
-    "teams": ["Barca eSports", "GiantX Pride"],
-    "today_connection": "Barca eSports sigue compitiendo hoy en la LES.",
+    "teams": [
+      "Barça eSports",
+      "GiantX Pride"
+    ],
+    "today_connection": "Fue el último título de primavera de la era Superliga.",
     "source": "fcbarcelona.com (mayo 2025, fuente oficial del club)"
+  },
+  {
+    "month": 6,
+    "day": 8,
+    "year": 2025,
+    "headline": "Movistar KOI, campeón de la LEC",
+    "detail": "3-1 a G2 Esports en la final de primavera, su primer título de LEC con el nombre Movistar KOI.",
+    "era_name": "LEC (equipo español)",
+    "teams": [
+      "Movistar KOI",
+      "G2 Esports"
+    ],
+    "today_connection": null,
+    "source": "Leaguepedia (lol.fandom.com): resultados y calendario de la final"
+  },
+  {
+    "month": 8,
+    "day": 23,
+    "year": 2025,
+    "headline": "GIANTX PRIDE, campeón de verano",
+    "detail": "3-0 a Team Heretics Academy en la final, tras acabar líder de la fase regular.",
+    "era_name": "Superliga Domino's",
+    "teams": [
+      "GIANTX PRIDE",
+      "Team Heretics Academy"
+    ],
+    "today_connection": null,
+    "source": "Leaguepedia (lol.fandom.com): resultados y calendario de la final"
+  },
+  {
+    "month": 8,
+    "day": 31,
+    "year": 2025,
+    "headline": "GIANTX PRIDE ganó la Final Four",
+    "detail": "3-1 a Team Heretics Academy, una semana después de ganarles la final de verano.",
+    "era_name": "Superliga Domino's",
+    "teams": [
+      "GIANTX PRIDE",
+      "Team Heretics Academy"
+    ],
+    "today_connection": "Fue el último título de la Superliga antes del paso a la LES.",
+    "source": "Leaguepedia (lol.fandom.com): resultados y calendario de la final"
   },
   {
     "month": 11,
@@ -69,77 +400,56 @@
     "month": 2,
     "day": 15,
     "year": 2026,
-    "headline": "Movistar KOI Fenix, primer campeón de la historia de la LES",
-    "detail": "2-0 a Barca eSports en la gran final del LES Kickoff (Alcobendas, Madrid), tras un playoff perfecto (2-0 a Heretics Academy en semis).",
+    "headline": "Movistar KOI Fénix, primer campeón de la LES",
+    "detail": "2-0 a Barça eSports en la gran final del Kickoff (Alcobendas), tras un playoff perfecto.",
     "era_name": "LES",
-    "teams": ["Movistar KOI Fenix", "Barca eSports"],
+    "teams": [
+      "Movistar KOI Fénix",
+      "Barça eSports"
+    ],
     "today_connection": "Ambos finalistas clasificaron directamente al EMEA Masters de invierno.",
     "source": "Movistar eSports, Esports Insider, Sheep Esports (febrero 2026)"
   },
   {
-    "month": 10,
-    "day": 16,
-    "year": 2019,
-    "headline": "Elyoya asciende al primer equipo de Movistar Riders",
-    "detail": "Javier 'Elyoya' Prades subió desde la cantera de Movistar Riders al equipo principal como jungla, tras dos meses en la Academy.",
-    "era_name": "Superliga Orange",
-    "teams": ["Movistar Riders"],
-    "today_connection": "Elyoya juega hoy en el Movistar KOI de la LEC, tras pasar por MAD Lions.",
-    "source": "Vandal, Millenium, Wikipedia (octubre 2019)"
+    "month": 6,
+    "day": 5,
+    "year": 2026,
+    "headline": "Heretics Academy ganó su primer título de LES",
+    "detail": "3-1 a UCAM Esports en la final de primavera, tras acabar líder de la fase regular.",
+    "era_name": "LES",
+    "teams": [
+      "Team Heretics Academy",
+      "UCAM Esports Club"
+    ],
+    "today_connection": null,
+    "source": "Leaguepedia (lol.fandom.com): resultados y calendario de la final"
   },
   {
-    "month": 3,
-    "day": 31,
-    "year": 2019,
-    "headline": "Splyce Vipers ganó su primer título",
-    "detail": "3-2 a Origen BCN en la final de primavera (Cartuja Center, Sevilla), decidida en el quinto mapa. MVP: Freeze.",
-    "era_name": "Superliga Orange",
-    "teams": ["Splyce Vipers", "Origen BCN"],
-    "today_connection": "Fue la final más vista de la Superliga hasta entonces (+210.000 espectadores).",
-    "source": "LVP oficial, Cuatro.com, Vandal, Esports Bureau (marzo/abril 2019)"
-  },
-  {
-    "month": 4,
-    "day": 2,
-    "year": 2020,
-    "headline": "Vodafone Giants se coronó hexacampeón",
-    "detail": "3-2 a Movistar Riders en la final de primavera, jugada en remoto por la pandemia. Sexto título, el más laureado de la Superliga Orange en ese momento. MVP: Attila.",
-    "era_name": "Superliga Orange",
-    "teams": ["Vodafone Giants", "Movistar Riders"],
-    "today_connection": "GiantX (heredero de Vodafone Giants) sigue compitiendo hoy vía GiantX Pride en la LES.",
-    "source": "LVP oficial, esportbase.valenciaplaza.com, Vandal, Gameit (abril 2020)"
+    "month": 8,
+    "day": 20,
+    "year": 2026,
+    "headline": "Movistar KOI Fénix, campeón de verano",
+    "detail": "3-2 a Team Heretics Academy en la final, tras acabar líder de la fase regular. Su segundo título de la LES.",
+    "era_name": "LES",
+    "teams": [
+      "Movistar KOI Fénix",
+      "Team Heretics Academy"
+    ],
+    "today_connection": null,
+    "source": "Leaguepedia (lol.fandom.com): resultados y calendario de la final"
   },
   {
     "month": 9,
-    "day": 30,
-    "year": 2018,
-    "headline": "MAD Lions ganó el European Masters",
-    "detail": "3-0 a Ninjas in Pyjamas en la gran final de la edición de verano 2018, cerrando un año en el que también ganaron la Superliga.",
-    "era_name": "European Masters (equipo de la Superliga)",
-    "teams": ["MAD Lions"],
+    "day": 6,
+    "year": 2026,
+    "headline": "Movistar KOI Fénix ganó la Final Four",
+    "detail": "3-2 a Team Heretics Academy en la final: tres títulos en la primera temporada de la LES.",
+    "era_name": "LES",
+    "teams": [
+      "Movistar KOI Fénix",
+      "Team Heretics Academy"
+    ],
     "today_connection": null,
-    "source": "GosuGamers, gol.gg, LVP (video oficial) (septiembre 2018)"
-  },
-  {
-    "month": 12,
-    "day": 15,
-    "year": 2021,
-    "headline": "Se presentó oficialmente KOI",
-    "detail": "Ibai Llanos y Gerard Piqué presentaron el equipo en el Palau Sant Jordi (Barcelona) ante más de 15.000 personas, con pico de +400.000 espectadores en Twitch.",
-    "era_name": "Superliga",
-    "teams": ["KOI"],
-    "today_connection": "Hoy compite en la LES como Movistar KOI.",
-    "source": "Wikipedia, Infobae, Record.com.mx, NacioDigital, Gamereactor (diciembre 2021)"
-  },
-  {
-    "month": 12,
-    "day": 14,
-    "year": 2023,
-    "headline": "Giants y Excel se fusionan y nace GiantX",
-    "detail": "Fusión entre Giants (Málaga) y Excel Esports (Londres), con sede también en Berlín para su rendimiento competitivo.",
-    "era_name": "transición Vodafone Giants -> GiantX",
-    "teams": ["Giants", "Excel Esports"],
-    "today_connection": "GiantX Pride, su filial, compite hoy en la LES.",
-    "source": "elespanol.com, esportbase.valenciaplaza.com, esports-news.co.uk (diciembre 2023)"
+    "source": "Leaguepedia (lol.fandom.com): resultados y calendario de la final"
   }
 ]
