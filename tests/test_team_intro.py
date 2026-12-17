@@ -76,7 +76,7 @@ def test_builds_intro_with_real_data_only(fake_sources):
     assert by["Kozi"].previous_teams == ["Zero Tenacity"]
     assert by["Wolorz"].previous_teams == ["Frites Esports Club"]  # seleccion nacional fuera
     # titulos: sin clasificatorios, "Playoffs" deduplicado, equipo propio sin "(...)"
-    assert by["Kozi"].achievements == ["Rift Legends 2025 Summer Playoffs (Zero Tenacity)", "LES 2026 Summer"]
+    assert by["Kozi"].achievements == ["Rift Legends 2025 Summer (Zero Tenacity)", "LES 2026 Summer"]
     # nuevos: Wolorz/Shift/Enoch aun figuran en otro equipo; ANDARIEL renovo; Kozi lleva >150 dias
     assert {h for h, p in by.items() if p.is_new} == {"Shift", "Wolorz", "Enoch"}
     assert by["ANDARIEL"].is_new is False and by["Kozi"].is_new is False
@@ -134,3 +134,46 @@ def test_endpoint_unknown_team_and_league(client, mocker):
     mocker.patch("app.services.team_intro_service.find_team", side_effect=TeamRosterNotFoundError("No existe"))
     assert client.post("/api/generate/team-intro", json={"team": "Nadie"}).status_code == 404
     assert client.post("/api/generate/team-intro", json={"team": "x", "league": "lck"}).status_code == 400
+
+
+def test_group_titles_streaks_and_singles():
+    T = leaguepedia.Title
+    titles = [
+        T("Rift Legends 2025 Summer", "Zero Tenacity"),
+        T("Rift Legends 2025 Spring", "Zero Tenacity"),
+        T("Rift Legends 2025 Winter", "Zero Tenacity"),
+        T("LES 2026 Summer"),
+        T("LES 2026 Spring"),
+        T("Rift Legends 2024 Summer", "Otro Equipo"),
+        T("EMEA Masters 2024"),
+    ]
+    assert team_intro_service.group_titles(titles) == [
+        "Triplete en Rift Legends 2025 (Winter, Spring y Summer) con Zero Tenacity",
+        "Doblete en LES 2026 (Spring y Summer)",
+        "Rift Legends 2024 Summer (Otro Equipo)",
+        "EMEA Masters 2024",
+    ]
+
+
+def test_titles_line_labels():
+    line = team_intro_service._titles_line
+    assert line(["Triplete en X 2025 (Winter, Spring y Summer)"]) == "🏆 Triplete en X 2025 (Winter, Spring y Summer)"
+    assert line(["EBL 2026 Summer (The Secret Club)"]) == "🏆 Título: EBL 2026 Summer (The Secret Club)"
+    assert line(["Doblete en LES 2026 (Spring y Summer)", "EMEA Masters 2024"]) == (
+        "🏆 Títulos: Doblete en LES 2026 (Spring y Summer) · EMEA Masters 2024"
+    )
+
+
+def test_titles_that_do_not_fit_are_dropped_whole():
+    p = team_intro_service.PlayerIntro(
+        handle="Kozi", role="top", real_name="Jarosław Marchewka", country="🇵🇱 Polonia", age=21,
+        previous_teams=["Zero Tenacity", "Rebels Gaming", "Back2TheGame"],
+        achievements=[
+            "Triplete en Rift Legends 2025 (Winter, Spring y Summer) con Zero Tenacity",
+            "Z10 Scouting Grounds 1st Phase (Team Vil)",
+            "Comic Con Baltics 2022 (Otro Equipo Con Nombre Largo)",
+        ],
+    )
+    text = team_intro_service._player_tweet(p, 2, 8)
+    assert char_count.count_chars(text) <= 280 and "…" not in text
+    assert text.endswith("Z10 Scouting Grounds 1st Phase (Team Vil)") and "Comic Con" not in text

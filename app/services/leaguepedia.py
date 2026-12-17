@@ -103,6 +103,15 @@ class LeaguepediaError(Exception):
     pass
 
 
+@dataclass(frozen=True)
+class Title:
+    """Un titulo ganado. `event` sin el sufijo " Playoffs" ("LES 2026 Summer");
+    `team` vacio si lo gano con el mismo equipo del hilo."""
+
+    event: str
+    team: str = ""
+
+
 @dataclass
 class PlayerProfile:
     page: str  # OverviewPage de Leaguepedia
@@ -112,7 +121,7 @@ class PlayerProfile:
     role: str = ""  # en formato lolesports: top/jungle/mid/bottom/support (o "" si no es jugador)
     team: str = ""  # equipo actual segun Leaguepedia
     previous_teams: list[str] = field(default_factory=list)
-    achievements: list[str] = field(default_factory=list)
+    achievements: list["Title"] = field(default_factory=list)
     is_new_to_team: bool | None = None
 
 
@@ -276,7 +285,7 @@ def fetch_player_profiles(handles: list[str], team_name: str, today: date | None
             # su equipo anterior (o sin equipo): es un fichaje recien llegado.
             profile.is_new_to_team = True
 
-        wins: list[str] = []
+        wins: list[Title] = []
         seen: set[str] = set()
         for row in titles:
             if _clean(row.get("Player")) != page:
@@ -294,7 +303,7 @@ def fetch_player_profiles(handles: list[str], team_name: str, today: date | None
             team = _clean(row.get("Team"))
             # El equipo solo se nombra si es otro: "con X" del mismo equipo es ruido.
             same = normalize_team_name(team) == target
-            wins.append(event + (f" ({team})" if team and not same else ""))
+            wins.append(Title(base, "" if same else team))
         profile.achievements = wins
 
     return {handle: by_page[page] for handle, page in pages.items() if page in by_page}

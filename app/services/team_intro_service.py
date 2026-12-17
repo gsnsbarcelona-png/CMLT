@@ -11,6 +11,7 @@ Fuentes, solo datos reales (nunca se inventa nada; lo que falta se omite):
 """
 
 import logging
+import re
 from dataclasses import dataclass, field
 from datetime import date
 
@@ -151,7 +152,7 @@ def build_team_intro(
             player.previous_teams = [
                 t for t in profile.previous_teams if normalize_team_name(t) != normalize_team_name(lp_name)
             ][:MAX_PREVIOUS_TEAMS]
-            player.achievements = profile.achievements[:MAX_ACHIEVEMENTS]
+            player.achievements = group_titles(profile.achievements)[:MAX_ACHIEVEMENTS]
             player.is_new = profile.is_new_to_team
         roster.append(player)
     roster.sort(key=lambda pl: ROLE_ORDER.index(pl.role))
@@ -194,6 +195,53 @@ def _fit(lines: list[str]) -> str:
     return text
 
 
+SPLIT_ORDER = {"Winter": 0, "Spring": 1, "Summer": 2}
+SPLIT_EVENT_RE = re.compile(r"^(?P<series>.+?) (?P<year>(?:19|20)\d{2}) (?P<split>Winter|Spring|Summer)$", re.I)
+STREAK_WORDS = {2: "Doblete", 3: "Triplete"}
+
+
+def _join_es(items: list[str]) -> str:
+    return items[0] if len(items) == 1 else ", ".join(items[:-1]) + " y " + items[-1]
+
+
+def group_titles(titles: list[leaguepedia.Title]) -> list[str]:
+    """Agrupa los splits de una misma competicion, año y equipo:
+    Winter, Spring y Summer de "Rift Legends 2025" con Zero Tenacity salen
+    como "Triplete en Rift Legends 2025 (Winter, Spring y Summer) con Zero
+    Tenacity" en vez de tres titulos que no caben en el tweet. Mantiene el
+    orden (mas reciente primero) por la primera aparicion de cada grupo."""
+    groups: dict[tuple[str, str, str], list[str]] = {}
+    for title in titles:
+        match = SPLIT_EVENT_RE.match(title.event)
+        if match:
+            key = (match["series"], match["year"], title.team)
+            split = match["split"].title()
+        else:
+            key, split = (title.event, "", title.team), ""
+        splits = groups.setdefault(key, [])
+        if split and split not in splits:
+            splits.append(split)
+
+    result = []
+    for (series, year, team), splits in groups.items():
+        if not year:
+            result.append(series + (f" ({team})" if team else ""))
+        elif len(splits) == 1:
+            result.append(f"{series} {year} {splits[0]}" + (f" ({team})" if team else ""))
+        else:
+            ordered = sorted(splits, key=SPLIT_ORDER.__getitem__)
+            word = STREAK_WORDS.get(len(ordered), f"{len(ordered)} títulos")
+            result.append(f"{word} en {series} {year} ({_join_es(ordered)})" + (f" con {team}" if team else ""))
+    return result
+
+
+def _titles_line(achievements: list[str]) -> str:
+    if len(achievements) == 1:
+        streak = achievements[0].startswith((*STREAK_WORDS.values(),)) or achievements[0][:1].isdigit()
+        return ("🏆 " if streak else "🏆 Título: ") + achievements[0]
+    return "🏆 Títulos: " + " · ".join(achievements)
+
+
 def _player_tweet(p: PlayerIntro, index: int, total: int) -> str:
     emoji, label = ROLE_LABELS[p.role]
     head = f"{emoji} {label}: {p.handle}"
@@ -206,7 +254,13 @@ def _player_tweet(p: PlayerIntro, index: int, total: int) -> str:
     if p.previous_teams:
         lines.append("📍 Viene de: " + " → ".join(p.previous_teams))
     if p.achievements:
-        lines.append(("🏆 Título: " if len(p.achievements) == 1 else "🏆 Títulos: ") + ", ".join(p.achievements))
+        # Titulos enteros, de mas reciente a mas antiguo, solo los que quepan:
+        # mejor omitir uno viejo que cortar otro a medias con "…".
+        for keep in range(len(p.achievements), 0, -1):
+            candidate = "\n".join([*lines, _titles_line(p.achievements[:keep])])
+            if char_count.count_chars(candidate) <= char_count.TWEET_CHAR_LIMIT or keep == 1:
+                lines.append(_titles_line(p.achievements[:keep]))
+                break
     if len(lines) == 2:
         lines.append("Sin más datos públicos verificados todavía.")
     return _fit(lines)
