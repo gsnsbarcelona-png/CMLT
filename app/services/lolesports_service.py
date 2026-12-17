@@ -101,13 +101,47 @@ class RosterPlayer:
 LEAGUE_NAMES = {"les": "LES", "lec": "LEC"}
 
 
+MIN_ROSTER_PLAYERS = 5
+# Ligas con ascensos o plazas nuevas: un equipo con plantilla completa cuenta
+# aunque aun no tenga partidos. La LEC es cerrada (franquicias) y LoL Esports
+# le asigna como "home league" equipos que no la juegan (Karmine Corp Blue,
+# Los Ratones...): ahi manda solo el calendario.
+OPEN_LEAGUES = {"les"}
+
+
 def list_league_teams(league_slug: str = "les") -> list[str]:
-    """Equipos activos de una liga segun getTeams (para el selector)."""
+    """Equipos actuales de una liga (para el selector de "Conoce al equipo").
+
+    getTeams deja como "active" equipos historicos de la liga (Gambit,
+    Lemondogs, Millenium... en la LEC), sin jugadores o con uno suelto, asi
+    que no basta con su estado. Cuenta como actual un equipo que juega en el
+    calendario de la liga, o que tiene plantilla completa (recien ascendido
+    sin partidos todavia; solo en ligas abiertas, ver OPEN_LEAGUES). Si el
+    calendario no responde o esta vacio, se usa la plantilla completa."""
     league = LEAGUE_NAMES.get(league_slug, "LES")
+    try:
+        scheduled = {
+            normalize_team_name(t.get("name") or "")
+            for event in _fetch_league_events(league_slug)
+            for t in ((event.get("match") or {}).get("teams") or [])
+        }
+    except (LoLEsportsError, KeyError):
+        scheduled = set()
+
+    roster_counts = league_slug in OPEN_LEAGUES or not scheduled
+
+    def is_current(team: dict) -> bool:
+        if normalize_team_name(team["name"]) in scheduled:
+            return True
+        return roster_counts and len(team.get("players") or []) >= MIN_ROSTER_PLAYERS
+
     return sorted(
         t["name"]
         for t in _fetch_all_teams()
-        if (t.get("homeLeague") or {}).get("name") == league and t.get("name") and t.get("status") != "archived"
+        if (t.get("homeLeague") or {}).get("name") == league
+        and t.get("name")
+        and t.get("status") != "archived"
+        and is_current(t)
     )
 
 
